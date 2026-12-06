@@ -25,7 +25,7 @@ export function Nav({ tabs = TABS, home = "/" }: { tabs?: Tab[]; home?: string }
         <LogoMark size={34} />
         <span className={s.navLogoText}>다정한 알림장</span>
       </Link>
-      <ul className={s.navList} style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+      <ul className={s.navList} style={{ "--tabs": tabs.length } as React.CSSProperties}>
         {tabs.map((t) => (
           <li key={t.href}>
             <Link href={t.href} className={s.navItem} aria-current={active(t.href) ? "page" : undefined}>
