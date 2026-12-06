@@ -1,3 +1,4 @@
+import { asTeacher } from "@/lib/format";
 import Link from "next/link";
 import { Suspense } from "react";
 import { changeMyConsent, logout, switchContext } from "@/app/actions";
@@ -11,7 +12,7 @@ import s from "../screens.module.css";
 async function My() {
   const v = await requireViewer();
   const guardian = v.ctx.kind === "guardian";
-  const title = guardian ? `${v.child!.name} ${v.child!.guardianTitle}` : v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${v.teacherName} 선생님`;
+  const title = guardian ? `${v.child!.name} ${v.child!.guardianTitle}` : v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${asTeacher(v.teacherName)}`;
   const sub = guardian ? `${v.orgName} · ${v.classes[0].name}` : `${v.orgName} · ${v.userName}`;
   return (
     <div className={s.myGrid}>

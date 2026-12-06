@@ -46,3 +46,6 @@ export function greeting(now = new Date()) {
 
 /** 이름에서 성을 뺀 부르는 이름: 김지우 → 지우 */
 export const givenName = (name: string) => (name.length === 3 ? name.slice(1) : name);
+
+/** "김하늘" → "김하늘 선생님". 이미 "선생님"으로 끝나면 그대로 */
+export const asTeacher = (name: string | null | undefined) => (name ?? "").trim().endsWith("선생님") ? (name ?? "").trim() : `${(name ?? "").trim()} 선생님`;

@@ -1,3 +1,4 @@
+import { asTeacher } from "@/lib/format";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { KidFace, Sun } from "@/features/Illust";
@@ -144,7 +145,7 @@ async function Home() {
     const latest = recent[0];
     return (
       <HomeFrame
-        who={v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${v.teacherName} 선생님`}
+        who={v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${asTeacher(v.teacherName)}`}
         bell={
           <Link href={latest ? `/notices/${latest.id}/reads` : "/notices"} className={s.bell} aria-label="읽음 확인">
             <Icon name="bell" size={26} />

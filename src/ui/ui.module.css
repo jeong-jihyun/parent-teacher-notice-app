@@ -384,3 +384,9 @@
   font-size: 14px;
   color: var(--muted);
 }
+
+.navExtra { display: none; }
+@media (min-width: 520px) {
+  .navExtra { display: block; }
+  .navExtraFirst { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+}

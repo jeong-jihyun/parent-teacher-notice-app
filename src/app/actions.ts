@@ -1,5 +1,6 @@
 "use server";
 
+import { asTeacher } from "@/lib/format";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -57,7 +58,7 @@ export async function publishNotice(_prev: PublishState, formData: FormData): Pr
   const cls = v.classes.find((c) => c.id === classId);
   if (!cls || !v.writable.includes(classId)) return { error: "이 반에는 알림장을 쓸 수 없어요." };
   const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 10);
-  const author = v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${cls.name} ${v.teacherName} 선생님`;
+  const author = v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${cls.name} ${asTeacher(v.teacherName)}`;
   // 서식 본문은 서버에서 다시 정제하고, 글자 수 규칙은 글자만 뽑아 검사한다.
   const rawHtml = String(formData.get("bodyHtml") ?? "");
   const bodyHtml = rawHtml.trim() ? sanitizeNoticeHtml(rawHtml) : null;

@@ -1,5 +1,6 @@
 "use server";
 
+import { asTeacher } from "@/lib/format";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { htmlToText, sanitizeNoticeHtml } from "@/lib/rich-text";
@@ -25,7 +26,7 @@ export async function createLetterAction(_p: FormState, fd: FormData): Promise<F
       questions: JSON.parse(String(fd.get("questions") ?? "[]")),
       needSignature: fd.get("needSignature") === "1",
       deadline: String(fd.get("deadline") ?? ""),
-      author: v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${v.teacherName} 선생님`,
+      author: v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${asTeacher(v.teacherName)}`,
     });
   } catch (e) {
     if (e instanceof RuleError) return { error: e.message };

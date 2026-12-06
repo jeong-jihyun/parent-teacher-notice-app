@@ -1,4 +1,5 @@
 /** 로그인한 사용자와 지금 보고 있는 역할(관리자·선생님·보호자)을 정한다. */
+import { asTeacher } from "@/lib/format";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -116,7 +117,7 @@ export function scopeOf(v: Viewer) {
 /** 1:1 대화용 신분 */
 export function dmScopeOf(v: Viewer) {
   const role = v.ctx.kind === "guardian" ? ("guardian" as const) : v.ctx.kind === "admin" ? ("admin" as const) : ("teacher" as const);
-  const name = role === "guardian" ? `${v.child!.name} ${v.child!.guardianTitle}` : role === "admin" ? `${v.orgName} 관리자` : `${v.teacherName} 선생님`;
+  const name = role === "guardian" ? `${v.child!.name} ${v.child!.guardianTitle}` : role === "admin" ? `${v.orgName} 관리자` : `${asTeacher(v.teacherName)}`;
   return { orgId: v.orgId, userId: v.userId, role, writable: v.writable, childId: v.child?.id ?? null, name };
 }
 
@@ -129,5 +130,5 @@ export function mediaScopeOf(v: Viewer) {
 /** 투약·귀가·출석 권한 범위 */
 export function careScopeOf(v: Viewer) {
   const role = v.ctx.kind === "guardian" ? ("guardian" as const) : v.ctx.kind === "admin" ? ("admin" as const) : ("teacher" as const);
-  return { orgId: v.orgId, userId: v.userId, role, writable: v.writable, childId: v.child?.id ?? null, staffName: role === "admin" ? `${v.orgName} 관리자` : `${v.teacherName} 선생님` };
+  return { orgId: v.orgId, userId: v.userId, role, writable: v.writable, childId: v.child?.id ?? null, staffName: role === "admin" ? `${v.orgName} 관리자` : `${asTeacher(v.teacherName)}` };
 }
