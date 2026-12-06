@@ -3,4 +3,5 @@
 - 아동 정보를 다루므로 실제 이름·전화번호를 저장소에 넣지 않는다(sample은 가짜).
 - 시험: `npm test`(Vitest). 기존 Python 테스트 8개는 `src/engine/__tests__/engine.test.ts`로 이식되어 기준 회귀 테스트로 유지한다.
 - 엔진 규칙은 `src/engine`(저장소 인터페이스 `Repo`/`PhotoStore`에만 의존). 개발용 CLI: `npm run cli`.
-- 단계별 진행 기록은 `docs/progress/stage-NN.md`. 각 단계는 사용자 검수 승인 후 다음 단계로 넘어간다.
+- 진행 기록은 `docs/progress.md`(4단계). 단계 끝마다 배포 후 사용자 승인. 검수 요청은 볼 화면·결정할 것만, 동작 검증은 직접 하고 결과 보고.
+- 디자인은 「다정한 알림장」 컨셉(청록·민트), 일러스트는 `public/illust`.

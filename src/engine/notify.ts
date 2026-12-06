@@ -4,7 +4,7 @@ import { NoticeError } from "./errors";
 import { classByName } from "./guardians";
 import { baseName, cleanPhoto, type CleanPhoto } from "./photos";
 import type { PhotoStore, Repo } from "./repo";
-import type { PhotoInput, Sender, StoredPhoto } from "./types";
+import type { DeliveryStatus, NoticeKind, PhotoInput, Sender, StoredPhoto } from "./types";
 
 export const MAX_TITLE = 60;
 export const MAX_BODY = 2000;
@@ -19,6 +19,10 @@ export type PublishInput = {
   className: string;
   title: string;
   body: string;
+  kind?: NoticeKind;
+  items?: string | null;
+  important?: boolean;
+  author?: string | null;
   photos?: PhotoInput[];
   kidsInPhotos?: string[];
   sender?: Sender | null;
@@ -36,6 +40,8 @@ export type PublishResult = { noticeId: number; guardians: number; sent: number;
 export async function publish(repo: Repo, photoStore: PhotoStore, input: PublishInput): Promise<PublishResult> {
   const title = input.title.trim();
   const body = input.body.trim();
+  const items = input.items?.trim() || null;
+  if (items && [...items].length > 200) throw new NoticeError("VALIDATION_ERROR", "준비물 안내는 200자 이하");
   if (!title || !body) throw new NoticeError("VALIDATION_ERROR", "제목과 내용이 필요합니다");
   if ([...title].length > MAX_TITLE) throw new NoticeError("VALIDATION_ERROR", `제목은 ${MAX_TITLE}자 이하`);
   if ([...body].length > MAX_BODY) throw new NoticeError("VALIDATION_ERROR", `내용은 ${MAX_BODY}자 이하`);
@@ -78,7 +84,7 @@ export async function publish(repo: Repo, photoStore: PhotoStore, input: Publish
       stored.push({ key, format: c.photo.format, width: c.photo.width, height: c.photo.height, bytes: c.photo.data.byteLength });
     }
     saved = await repo.transaction(async (tx) => {
-      const n = await tx.insertNotice({ classId: cls.id, title, body, photos: stored, created });
+      const n = await tx.insertNotice({ classId: cls.id, kind: input.kind ?? "notice", title, body, items, important: !!input.important, author: input.author?.trim() || null, photos: stored, created });
       const ds = [];
       for (const g of guardians) {
         ds.push({ guardian: g, row: await tx.insertDelivery({ noticeId: n.id, guardianId: g.id, token: newToken(), status: "queued", readAt: null }) });
@@ -110,7 +116,7 @@ export async function publish(repo: Repo, photoStore: PhotoStore, input: Publish
   return { noticeId, guardians: guardians.length, sent, failed, photos: stored };
 }
 
-export type OpenedNotice = { title: string; body: string; photos: StoredPhoto[]; created: string };
+export type OpenedNotice = { noticeId: number; title: string; body: string; items: string | null; author: string | null; photos: StoredPhoto[]; created: string; readAt: string };
 
 /** 보호자가 개인 링크를 열 때: 내용을 돌려주고 읽음으로 기록(처음 연 시각만 남김). */
 export async function openByToken(repo: Repo, token: string, now?: Date): Promise<OpenedNotice> {
@@ -118,8 +124,12 @@ export async function openByToken(repo: Repo, token: string, now?: Date): Promis
   if (!d) throw new NoticeError("INVALID_GUARDIAN_TOKEN", "잘못된 링크입니다");
   const n = await repo.noticeById(d.noticeId);
   if (!n) throw new NoticeError("INVALID_GUARDIAN_TOKEN", "잘못된 링크입니다");
-  if (!d.readAt) await repo.updateDelivery(d.id, { readAt: (now ?? new Date()).toISOString(), status: "read" });
-  return { title: n.title, body: n.body, photos: n.photos, created: n.created };
+  let readAt = d.readAt;
+  if (!readAt) {
+    readAt = (now ?? new Date()).toISOString();
+    await repo.updateDelivery(d.id, { readAt, status: "read" });
+  }
+  return { noticeId: n.id, title: n.title, body: n.body, items: n.items, author: n.author, photos: n.photos, created: n.created, readAt };
 }
 
 /** 실패·대기 전달을 다시 보낸다. 성공한 건수를 돌려준다. */
@@ -155,4 +165,18 @@ export async function status(repo: Repo, noticeId: number): Promise<NoticeStatus
   rows.sort((a, b) => a.child.localeCompare(b.child, "ko"));
   const unread = rows.filter((r) => r.status !== "read").map((r) => `${r.child}(${r.name})`);
   return { total: rows.length, read: rows.length - unread.length, unread, failed: rows.filter((r) => r.status === "failed").length };
+}
+
+export type DeliveryItem = { deliveryId: number; guardianId: number; child: string; guardian: string; status: DeliveryStatus; readAt: string | null };
+
+/** 보호자별 전달·읽음 목록(읽음 확인 화면용). 읽은 순서 → 미확인 순. */
+export async function deliveryList(repo: Repo, noticeId: number): Promise<DeliveryItem[]> {
+  const ds = await repo.deliveriesForNotice(noticeId);
+  if (!ds.length) throw new NoticeError("CLASS_OR_NOTICE_NOT_FOUND", `없는 알림장입니다: ${noticeId}`);
+  const out: DeliveryItem[] = [];
+  for (const d of ds) {
+    const g = await repo.guardianById(d.guardianId);
+    out.push({ deliveryId: d.id, guardianId: d.guardianId, child: g?.child ?? "?", guardian: g?.name ?? "?", status: d.status, readAt: d.readAt });
+  }
+  return out.sort((a, b) => (a.readAt && b.readAt ? a.readAt.localeCompare(b.readAt) : a.readAt ? -1 : b.readAt ? 1 : a.child.localeCompare(b.child, "ko")));
 }

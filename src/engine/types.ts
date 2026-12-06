@@ -22,11 +22,17 @@ export type GuardianRow = {
 
 export type StoredPhoto = { key: string; format: "jpeg" | "png"; width: number; height: number; bytes: number };
 
+export type NoticeKind = "notice" | "announcement";
+
 export type NoticeRow = {
   id: number;
   classId: number;
+  kind: NoticeKind; // 알림장 | 공지
   title: string;
   body: string;
+  items: string | null; // 준비물 안내(선택)
+  important: boolean; // 필독
+  author: string | null; // 작성 교사 표시 이름
   photos: StoredPhoto[];
   created: string; // ISO-8601
 };

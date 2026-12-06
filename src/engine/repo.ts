@@ -10,6 +10,7 @@ export interface Repo {
 
   addClass(name: string): Promise<ClassRow>;
   findClassByName(name: string): Promise<ClassRow | null>;
+  listClasses(): Promise<ClassRow[]>;
 
   insertGuardian(g: Omit<GuardianRow, "id">): Promise<GuardianRow>;
   findGuardian(classId: number, child: string, phone: string): Promise<GuardianRow | null>;
@@ -18,6 +19,7 @@ export interface Repo {
 
   insertNotice(n: Omit<NoticeRow, "id">): Promise<NoticeRow>;
   noticeById(id: number): Promise<NoticeRow | null>;
+  listNotices(classId: number): Promise<NoticeRow[]>; // 최신순
   countNotices(): Promise<number>;
 
   insertDelivery(d: Omit<DeliveryRow, "id">): Promise<DeliveryRow>;
@@ -89,6 +91,10 @@ export class MemoryRepo implements Repo {
     return c ? { ...c } : null;
   }
 
+  async listClasses() {
+    return this.t.classes.map((c) => ({ ...c }));
+  }
+
   async insertGuardian(g: Omit<GuardianRow, "id">) {
     const row = { ...g, id: this.next("guardians") };
     this.t.guardians.push(row);
@@ -118,6 +124,13 @@ export class MemoryRepo implements Repo {
   async noticeById(id: number) {
     const n = this.t.notices.find((x) => x.id === id);
     return n ? structuredClone(n) : null;
+  }
+
+  async listNotices(classId: number) {
+    return this.t.notices
+      .filter((n) => n.classId === classId)
+      .sort((a, b) => b.created.localeCompare(a.created) || b.id - a.id)
+      .map((n) => structuredClone(n));
   }
 
   async countNotices() {

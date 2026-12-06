@@ -1,9 +1,9 @@
 # PRJ-0030 학부모-교사 알림장 앱
 
-학원·어린이집 공지와 사진을 반 단위로 올리고, 보호자별 개인 링크로 전달·읽음 확인을 하는 앱입니다. Next.js(TypeScript)로 개발 중이며 10단계로 나눠 진행합니다(진행 기록: `docs/progress/`). **문자·푸시는 실제로 보내지 않습니다**(발송 함수를 꽂는 구조).
+학원·어린이집 공지와 사진을 반 단위로 올리고, 보호자별 개인 링크로 전달·읽음 확인을 하는 앱입니다. Next.js(TypeScript)로 개발 중입니다(진행 기록: `docs/progress.md`). **문자·푸시는 실제로 보내지 않습니다**(발송 함수를 꽂는 구조).
 
 - 배포(개발 미리보기): https://parent-teacher-notice-app.vercel.app
-- 엔진 점검 화면: https://parent-teacher-notice-app.vercel.app/dev/engine
+- 지금은 체험용 데이터(가짜 이름)로 동작하며, 마이 탭에서 '보호자로 보기 / 선생님으로 보기'를 바꿀 수 있습니다.
 
 ## 개발
 ```
@@ -28,7 +28,7 @@ npm run cli -- --db n.json status 1
 
 ## 구조
 - `src/engine` — 업무 규칙(저장소 인터페이스 `Repo`, `PhotoStore`에만 의존). 현재는 메모리 구현, 4단계 Neon Postgres, 7단계 Vercel Blob 구현 예정
-- `src/app` — 화면과 API(Next.js App Router)
+- `src/app` — 화면과 API(Next.js App Router), `src/ui`·`src/features` — 공통 컴포넌트·화면 조각, `public/illust` — 일러스트
 - `src/cli` · `scripts/cli.ts` — 개발용 명령줄 도구
 
 ## 아직 없는 것

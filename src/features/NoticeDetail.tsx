@@ -1,0 +1,107 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { markRead } from "@/app/actions";
+import s from "@/app/(app)/screens.module.css";
+import { fullDate, longDate, stamp } from "@/lib/format";
+import { getRole } from "@/lib/role";
+import { noticeDetail } from "@/lib/views";
+import { Icon, TopBar, ui } from "@/ui";
+import { TeacherFace } from "./Illust";
+import { ShareButton } from "./ShareButton";
+
+export async function NoticeDetail({ id, back, title }: { id: number; back: string; title: string }) {
+  const role = await getRole();
+  const v = Number.isInteger(id) ? await noticeDetail(id, role) : null;
+  if (!v) notFound();
+  const { notice: n, photos } = v;
+  const [first, ...rest] = photos;
+
+  return (
+    <article>
+      <TopBar title={title} back={back} right={<ShareButton title={n.title} />} />
+      <div className={`${s.pad} ${s.stack} ${s.wrap}`}>
+        <div>
+          {n.important && <span className={s.must}>필독</span>}
+          <h2 className={s.detailTitle}>{n.title}</h2>
+          <p className={s.date}>
+            <Icon name="calendar" size={18} />
+            {longDate(n.created)}
+          </p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {first && <img className={s.photoMain} src={first.url} alt={`${n.title} 사진 1`} />}
+        {rest.length > 0 && (
+          <div className={s.photoRow}>
+            {rest.map((p, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={p.key} src={p.url} alt={`${n.title} 사진 ${i + 2}`} loading="lazy" />
+            ))}
+          </div>
+        )}
+        <p className={s.body}>{n.body}</p>
+        {n.items && (
+          <div className={s.items}>
+            <span className={s.itemsCheck}>
+              <Icon name="check" size={18} stroke={2.6} />
+            </span>
+            <div>
+              <p style={{ fontWeight: 700 }}>준비물 안내</p>
+              <p>{n.items}</p>
+            </div>
+          </div>
+        )}
+        {n.author && (
+          <div className={s.author}>
+            <TeacherFace size={44} />
+            <div>
+              <p style={{ fontWeight: 700 }}>{n.author}</p>
+              <p className={s.muted}>{fullDate(n.created)}</p>
+            </div>
+          </div>
+        )}
+        {role === "teacher" && (
+          <Link href={`/notices/${n.id}/reads`} className={s.readSummary}>
+            <Icon name="users" />
+            <span>
+              <b>
+                {v.total}명 중 {v.read}명
+              </b>{" "}
+              확인
+            </span>
+            <Icon name="chevron" size={18} />
+          </Link>
+        )}
+      </div>
+      {role === "parent" && (
+        <div className={s.bottomAction}>
+          <div className={s.wrap}>
+            {v.myReadAt ? (
+              <p className={s.readDone} role="status">
+                <Icon name="check" size={20} stroke={2.6} />
+                확인했어요 · {stamp(v.myReadAt)}
+              </p>
+            ) : (
+              <form action={markRead}>
+                <input type="hidden" name="noticeId" value={n.id} />
+                <button type="submit" className={ui.btn}>
+                  <Icon name="check" size={20} stroke={2.6} />
+                  확인했어요
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+      {role === "teacher" && (
+        <div className={s.bottomAction}>
+          <div className={s.wrap}>
+            <Link href={`/notices/${n.id}/reads`} className={ui.btn}>
+              <Icon name="users" size={20} />
+              읽음 확인 보기
+            </Link>
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}

@@ -1,16 +1,24 @@
-/* 1단계 임시 스타일. 디자인 시스템 토큰·컴포넌트는 3단계에서 정식으로 정의한다. */
+/* 다정한 알림장 디자인 토큰 — 컨셉 이미지(청록·민트, 둥근 카드)를 기준으로 한다 */
 :root {
-  --color-ink: #233b63;
-  --color-blue: #4169d8;
-  --color-mint: #ddf4ea;
-  --color-apricot: #fff0df;
-  --color-canvas: #f5f7fb;
-  --color-surface: #ffffff;
-  --color-text: #17243a;
-  --color-muted: #718096;
-  --color-danger: #d64c55;
-  --color-line: #e5e9f2;
-  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+  --teal: #20a9ab;
+  --teal-strong: #12868a;
+  --teal-soft: #d9f4f3;
+  --mint: #eafbf7;
+  --sky: #e6f5f9;
+  --navy: #1e3352;
+  --text: #22304a;
+  --muted: #8a94a6;
+  --line: #e8edf2;
+  --canvas: #f4f8f9;
+  --surface: #ffffff;
+  --danger: #d64c55;
+  --danger-soft: #fdecee;
+  --sun: #ffc94a;
+  --pink: #f26d8f;
+  --radius-card: 20px;
+  --radius-input: 14px;
+  --shadow: 0 4px 16px rgba(30, 51, 82, 0.06);
+  --font: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
 
 * {
@@ -25,17 +33,46 @@ body {
 }
 
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font);
   font-size: 15px;
-  line-height: 1.53;
-  color: var(--color-text);
-  background: var(--color-canvas);
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--canvas);
   -webkit-font-smoothing: antialiased;
-  word-break: keep-all; /* 한글 단어 중간 줄바꿈 방지 */
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
