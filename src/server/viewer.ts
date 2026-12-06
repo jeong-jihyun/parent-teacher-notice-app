@@ -112,3 +112,10 @@ export const photoStore = () => new BlobPhotoStore();
 export function scopeOf(v: Viewer) {
   return { orgId: v.orgId, isAdmin: v.ctx.kind === "admin", writable: v.writable, classes: v.classes.map((c) => c.id), userId: v.userId, staff: v.ctx.kind !== "guardian" };
 }
+
+/** 1:1 대화용 신분 */
+export function dmScopeOf(v: Viewer) {
+  const role = v.ctx.kind === "guardian" ? ("guardian" as const) : v.ctx.kind === "admin" ? ("admin" as const) : ("teacher" as const);
+  const name = role === "guardian" ? `${v.child!.name} ${v.child!.guardianTitle}` : role === "admin" ? `${v.orgName} 관리자` : `${v.teacherName} 선생님`;
+  return { orgId: v.orgId, userId: v.userId, role, writable: v.writable, childId: v.child?.id ?? null, name };
+}

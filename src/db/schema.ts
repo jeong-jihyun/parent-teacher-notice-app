@@ -320,3 +320,31 @@ export const letterReplies = pgTable(
   },
   (t) => [uniqueIndex("letter_replies_one").on(t.letterId, t.childId)],
 );
+
+// ===== 5단계: 1:1 개별 알림장·문의 =====
+/** 아이 한 명당 대화 하나: 보호자 ↔ 담임 선생님(들), 기관 관리자도 볼 수 있음 */
+export const dmMessages = pgTable(
+  "dm_messages",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    childId: integer("child_id").notNull().references(() => children.id, { onDelete: "cascade" }),
+    senderId: text("sender_id").references(() => users.id, { onDelete: "set null" }),
+    senderRole: text("sender_role").$type<"guardian" | "teacher" | "admin">().notNull(),
+    senderName: text("sender_name").notNull(),
+    body: text().notNull(),
+    createdAt: now(),
+  },
+  (t) => [index("dm_child").on(t.childId, t.createdAt)],
+);
+
+/** 마지막으로 읽은 시각(안 읽은 수 표시용) */
+export const dmReads = pgTable(
+  "dm_reads",
+  {
+    childId: integer("child_id").notNull().references(() => children.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    lastReadAt: timestamp("last_read_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.childId, t.userId] })],
+);

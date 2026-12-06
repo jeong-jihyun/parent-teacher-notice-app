@@ -4,6 +4,8 @@ import { KidFace, Sun } from "@/features/Illust";
 import { StaffAvatar } from "@/features/Avatar";
 import { requireViewer, scopeOf } from "@/server/viewer";
 import { isClosed, listLetters } from "@/server/letters";
+import { dmInbox, unreadByChild } from "@/server/dm";
+import { dmScopeOf } from "@/server/viewer";
 import { and, eq, inArray } from "drizzle-orm";
 import * as t from "@/db/schema";
 import { givenName, greeting, relTime } from "@/lib/format";
@@ -86,12 +88,22 @@ async function Home() {
       .where(and(eq(t.letterReplies.childId, v.child.id), inArray(t.letterReplies.letterId, open.map((l) => l.id))));
     need = open.length - done.length;
   }
+  const dmUnread = v.child
+    ? ((await unreadByChild(v.db, v.userId, [v.child.id])).get(v.child.id) ?? 0)
+    : (await dmInbox(v.db, dmScopeOf(v))).reduce((n, k) => n + k.unread, 0);
   const letters = (
+    <>
+    <Link href="/messages" className={s.tip}>
+      <span className={s.tipIcon} aria-hidden="true">💬</span>
+      <span>{dmUnread > 0 ? `1:1 대화에 새 글 ${dmUnread}개가 있어요.` : v.child ? "선생님께 1:1로 문의하기" : "보호자와 1:1 대화(개별 알림장)"}</span>
+      <Icon name="chevron" size={18} />
+    </Link>
     <Link href="/letters" className={s.tip}>
       <span className={s.tipIcon} aria-hidden="true">📝</span>
       <span>{v.child ? (need > 0 ? `회신이 필요한 가정통신문 ${need}건이 있어요.` : "가정통신문 회신을 모두 마쳤어요.") : `진행 중인 가정통신문 ${need}건 · 회신 현황 보기`}</span>
       <Icon name="chevron" size={18} />
     </Link>
+    </>
   );
   if (role === "teacher") {
     const mine = v.classes.filter((c) => v.writable.includes(c.id));
