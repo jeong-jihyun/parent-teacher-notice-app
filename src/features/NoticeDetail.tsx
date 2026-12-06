@@ -2,7 +2,7 @@ import { NoticeBody } from "@/features/NoticeBody";
 import { inlinePhotoKeys } from "@/lib/rich-text";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { markRead } from "@/app/actions";
+import { deleteNoticeAction, markRead } from "@/app/actions";
 import s from "@/app/(app)/screens.module.css";
 import { fullDate, longDate, stamp } from "@/lib/format";
 import { getRole } from "@/lib/role";
@@ -29,6 +29,7 @@ export async function NoticeDetail({ id, back, title }: { id: number; back: stri
           <p className={s.date}>
             <Icon name="calendar" size={18} />
             {longDate(n.created)}
+            {n.updated && <span className={s.muted}> · 수정됨 {stamp(n.updated)}</span>}
           </p>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -60,6 +61,24 @@ export async function NoticeDetail({ id, back, title }: { id: number; back: stri
               <p style={{ fontWeight: 700 }}>{n.author}</p>
               <p className={s.muted}>{fullDate(n.created)}</p>
             </div>
+          </div>
+        )}
+        {v.canEdit && (
+          <div className={s.editRow}>
+            <Link href={`/notices/${n.id}/edit`} className={`${ui.btn} ${ui.btnSoft}`}>
+              <Icon name="pencil" size={18} />
+              고치기
+            </Link>
+            <details className={s.deleteBox}>
+              <summary>지우기</summary>
+              <form action={deleteNoticeAction}>
+                <input type="hidden" name="noticeId" value={n.id} />
+                <label className={s.muted}>
+                  <input type="checkbox" name="sure" value="1" required /> 보호자 확인 기록과 사진까지 모두 지워지는 것을 확인했어요
+                </label>
+                <button type="submit" className={s.deleteBtn}>이 알림장 지우기</button>
+              </form>
+            </details>
           </div>
         )}
         {role === "teacher" && (

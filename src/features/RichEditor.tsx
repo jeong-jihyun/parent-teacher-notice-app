@@ -14,6 +14,8 @@ import s from "./editor.module.css";
 type Added = { id: string; url: string };
 type Props = {
   placeholder?: string;
+  /** 고칠 때 처음 내용 */
+  initialHtml?: string;
   onChange: (html: string, text: string) => void;
   /** 사진 파일을 받아 첨부 목록에 넣고(동의 확인·EXIF 제거는 올릴 때 서버에서) 화면용 주소를 돌려준다 */
   onImages: (files: File[]) => Promise<Added[]>;
@@ -156,10 +158,14 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
   );
 }
 
-export function RichEditor({ placeholder, onChange, onImages, maxChars, length }: Props) {
+export function RichEditor({ placeholder, initialHtml, onChange, onImages, maxChars, length }: Props) {
   const imagesRef = useRef(onImages);
   const editor = useEditor({
     immediatelyRender: false,
+    content: initialHtml ?? "",
+    onCreate: ({ editor: e }) => {
+      if (initialHtml) onChange(e.getHTML(), e.getText({ blockSeparator: "\n" }));
+    },
     extensions: [
       StarterKit.configure({ heading: { levels: [2] }, code: false, codeBlock: false, link: { openOnClick: false, autolink: true, defaultProtocol: "https" } }),
       TextStyle,

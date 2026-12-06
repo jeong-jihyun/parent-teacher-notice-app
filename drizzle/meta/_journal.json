@@ -36,6 +36,13 @@
       "when": 1796544375378,
       "tag": "0004_teacher_tenure_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796550019867,
+      "tag": "0005_notice_updated_at",
+      "breakpoints": true
     }
   ]
 }

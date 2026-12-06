@@ -4,7 +4,7 @@ import { NoticeError } from "./errors";
 import { classByName } from "./guardians";
 import { baseName, cleanPhoto, type CleanPhoto } from "./photos";
 import type { PhotoStore, Repo } from "./repo";
-import type { DeliveryStatus, NoticeKind, PhotoInput, Sender, StoredPhoto } from "./types";
+import type { DeliveryStatus, GuardianRow, NoticeKind, PhotoInput, Sender, StoredPhoto } from "./types";
 
 export const MAX_TITLE = 60;
 export const MAX_BODY = 2000;
@@ -13,6 +13,41 @@ export const DEFAULT_LINK_BASE = "https://example.invalid/n/";
 /** 추측 불가능한 개인 링크 토큰(96비트, URL 안전 16자). */
 export function newToken(): string {
   return randomBytes(12).toString("base64url");
+}
+
+
+/** 제목·내용·준비물 길이 규칙 */
+function checkText(input: { title: string; body: string; items?: string | null }) {
+  const title = input.title.trim();
+  const body = input.body.trim();
+  const items = input.items?.trim() || null;
+  if (items && [...items].length > 200) throw new NoticeError("VALIDATION_ERROR", "준비물 안내는 200자 이하");
+  if (!title || !body) throw new NoticeError("VALIDATION_ERROR", "제목과 내용이 필요합니다");
+  if ([...title].length > MAX_TITLE) throw new NoticeError("VALIDATION_ERROR", `제목은 ${MAX_TITLE}자 이하`);
+  if ([...body].length > MAX_BODY) throw new NoticeError("VALIDATION_ERROR", `내용은 ${MAX_BODY}자 이하`);
+  return { title, body, items };
+}
+
+/** 사진 동의 확인: 새 사진이 있으면 사진 속 아이를 받아, 동의 없는 아이가 있으면 막는다 */
+function checkConsent(guardians: GuardianRow[], photoCount: number, kidsInPhotos?: string[]) {
+  if (!photoCount) return;
+  const kids = (kidsInPhotos ?? []).map((k) => k.trim()).filter(Boolean);
+  if (!kids.length) {
+    throw new NoticeError("VALIDATION_ERROR", "사진에 나온 아이 이름을 알려 주세요(사진 동의 확인용, CLI는 --kids)");
+  }
+  const blocked: string[] = [];
+  for (const kid of kids) {
+    const g = guardians.filter((x) => x.child === kid);
+    if (!g.length) throw new NoticeError("VALIDATION_ERROR", `반에 없는 아이 이름입니다: ${kid}`);
+    if (!g.some((x) => x.photoOk)) blocked.push(kid);
+  }
+  if (blocked.length) {
+    throw new NoticeError(
+      "PHOTO_CONSENT_REQUIRED",
+      "사진 공개 동의가 없는 아이가 있어 올릴 수 없습니다: " + blocked.join(", "),
+      { blockedChildren: blocked },
+    );
+  }
 }
 
 export type PublishInput = {
@@ -40,38 +75,14 @@ export type PublishResult = { noticeId: number; guardians: number; sent: number;
  * 사진에 나온 아이 중 보호자 동의가 없는 아이가 있으면 아무것도 저장하지 않는다.
  */
 export async function publish(repo: Repo, photoStore: PhotoStore, input: PublishInput): Promise<PublishResult> {
-  const title = input.title.trim();
-  const body = input.body.trim();
-  const items = input.items?.trim() || null;
-  if (items && [...items].length > 200) throw new NoticeError("VALIDATION_ERROR", "준비물 안내는 200자 이하");
-  if (!title || !body) throw new NoticeError("VALIDATION_ERROR", "제목과 내용이 필요합니다");
-  if ([...title].length > MAX_TITLE) throw new NoticeError("VALIDATION_ERROR", `제목은 ${MAX_TITLE}자 이하`);
-  if ([...body].length > MAX_BODY) throw new NoticeError("VALIDATION_ERROR", `내용은 ${MAX_BODY}자 이하`);
+  const { title, body, items } = checkText(input);
 
   const cls = await classByName(repo, input.className);
   const guardians = await repo.activeGuardians(cls.id);
   if (!guardians.length) throw new NoticeError("VALIDATION_ERROR", "이 반에 등록된 보호자가 없습니다");
 
   const photos = input.photos ?? [];
-  const kids = (input.kidsInPhotos ?? []).map((k) => k.trim()).filter(Boolean);
-  if (photos.length) {
-    if (!kids.length) {
-      throw new NoticeError("VALIDATION_ERROR", "사진에 나온 아이 이름을 알려 주세요(사진 동의 확인용, CLI는 --kids)");
-    }
-    const blocked: string[] = [];
-    for (const kid of kids) {
-      const g = guardians.filter((x) => x.child === kid);
-      if (!g.length) throw new NoticeError("VALIDATION_ERROR", `반에 없는 아이 이름입니다: ${kid}`);
-      if (!g.some((x) => x.photoOk)) blocked.push(kid);
-    }
-    if (blocked.length) {
-      throw new NoticeError(
-        "PHOTO_CONSENT_REQUIRED",
-        "사진 공개 동의가 없는 아이가 있어 올릴 수 없습니다: " + blocked.join(", "),
-        { blockedChildren: blocked },
-      );
-    }
-  }
+  checkConsent(guardians, photos.length, input.kidsInPhotos);
 
   // 위치 정보 제거는 저장 전에 항상 한다. 하나라도 실패하면 아무것도 저장하지 않는다.
   const cleaned: { name: string; photo: CleanPhoto }[] = [];
@@ -185,4 +196,68 @@ export async function deliveryList(repo: Repo, noticeId: number): Promise<Delive
     out.push({ deliveryId: d.id, guardianId: d.guardianId, child: g?.child ?? "?", guardian: g?.name ?? "?", status: d.status, readAt: d.readAt });
   }
   return out.sort((a, b) => (a.readAt && b.readAt ? a.readAt.localeCompare(b.readAt) : a.readAt ? -1 : b.readAt ? 1 : a.child.localeCompare(b.child, "ko")));
+}
+
+export const MAX_PHOTOS = 10;
+
+export type EditInput = {
+  noticeId: number;
+  title: string;
+  body: string;
+  /** 서식 본문: 새 사진은 data-photo="새 사진 순서", 남기는 사진은 data-photo-key="열쇠" */
+  bodyHtml?: string | null;
+  items?: string | null;
+  important?: boolean;
+  /** 남길 기존 사진 열쇠(나머지는 지운다) */
+  keepPhotoKeys: string[];
+  photos?: PhotoInput[];
+  kidsInPhotos?: string[];
+  now?: Date;
+};
+
+/**
+ * 알림장 고치기. 새로 넣는 사진은 올릴 때와 똑같이 동의 확인 → 정제(EXIF 제거) → 저장을 거친다.
+ * 읽음 기록은 그대로 두고, 수정 시각을 남긴다. 실패하면 새로 올린 사진을 지워 아무것도 바뀌지 않게 한다.
+ */
+export async function editNotice(repo: Repo, photoStore: PhotoStore, input: EditInput): Promise<{ removed: string[]; added: StoredPhoto[] }> {
+  const n = await repo.noticeById(input.noticeId);
+  if (!n) throw new NoticeError("CLASS_OR_NOTICE_NOT_FOUND", `없는 알림장입니다: ${input.noticeId}`);
+  const { title, body, items } = checkText(input);
+  const keep = n.photos.filter((p) => input.keepPhotoKeys.includes(p.key));
+  const photos = input.photos ?? [];
+  if (keep.length + photos.length > MAX_PHOTOS) throw new NoticeError("VALIDATION_ERROR", `사진은 최대 ${MAX_PHOTOS}장`);
+  checkConsent(await repo.activeGuardians(n.classId), photos.length, input.kidsInPhotos);
+
+  const cleaned: { name: string; photo: CleanPhoto }[] = [];
+  for (const p of photos) cleaned.push({ name: p.name, photo: await cleanPhoto(p.name, p.data) });
+  const added: StoredPhoto[] = [];
+  try {
+    for (const c of cleaned) {
+      const key = await photoStore.put(baseName(c.name), c.photo.format, c.photo.data);
+      added.push({ key, format: c.photo.format, width: c.photo.width, height: c.photo.height, bytes: c.photo.data.byteLength });
+    }
+    const allowed = new Set([...keep, ...added].map((p) => p.key));
+    const bodyHtml = input.bodyHtml
+      ? input.bodyHtml
+          .replace(/data-photo="(\d+)"/g, (_m, i: string) => (added[Number(i)] ? `data-photo-key="${added[Number(i)].key}"` : ""))
+          .replace(/data-photo-key="([^"]+)"/g, (m, k: string) => (allowed.has(k) ? m : ""))
+      : null;
+    await repo.transaction(async (tx) => {
+      await tx.updateNotice(n.id, { title, body, bodyHtml, items, important: !!input.important, photos: [...keep, ...added], updated: (input.now ?? new Date()).toISOString() });
+    });
+  } catch (e) {
+    await Promise.allSettled(added.map((p) => photoStore.delete(p.key)));
+    throw e;
+  }
+  const removed = n.photos.filter((p) => !input.keepPhotoKeys.includes(p.key)).map((p) => p.key);
+  await Promise.allSettled(removed.map((k) => photoStore.delete(k)));
+  return { removed, added };
+}
+
+/** 알림장 지우기: 전달·읽음 기록과 사진까지 함께 지운다. */
+export async function deleteNotice(repo: Repo, photoStore: PhotoStore, noticeId: number) {
+  const n = await repo.noticeById(noticeId);
+  if (!n) throw new NoticeError("CLASS_OR_NOTICE_NOT_FOUND", `없는 알림장입니다: ${noticeId}`);
+  await repo.transaction((tx) => tx.deleteNotice(noticeId));
+  await Promise.allSettled(n.photos.map((p) => photoStore.delete(p.key)));
 }

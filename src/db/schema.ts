@@ -187,6 +187,7 @@ export const notices = pgTable(
     authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
     photos: jsonb().$type<{ key: string; format: "jpeg" | "png"; width: number; height: number; bytes: number }[]>().notNull().default(sql`'[]'::jsonb`),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }),
   },
   (t) => [index("notices_class").on(t.classId, t.createdAt)],
 );

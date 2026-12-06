@@ -36,6 +36,7 @@ export type NoticeRow = {
   author: string | null; // 작성 교사 표시 이름
   photos: StoredPhoto[];
   created: string; // ISO-8601
+  updated?: string | null; // 마지막 수정 시각(ISO-8601)
 };
 
 export type DeliveryRow = {

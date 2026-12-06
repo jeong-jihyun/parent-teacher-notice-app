@@ -34,6 +34,7 @@ const toNotice = (n: NoticeDb): NoticeRow => ({
   author: n.author,
   photos: n.photos,
   created: new Date(n.createdAt).toISOString(),
+  updated: n.updatedAt ? new Date(n.updatedAt).toISOString() : null,
 });
 
 const toDelivery = (d: DeliveryDb): DeliveryRow => ({
@@ -141,6 +142,19 @@ export class DrizzleRepo implements Repo {
   async countNotices() {
     const [r] = await this.db.select({ n: count() }).from(t.notices).where(eq(t.notices.orgId, this.orgId));
     return Number(r.n);
+  }
+
+  async updateNotice(id: number, patch: Partial<Pick<NoticeRow, "title" | "body" | "bodyHtml" | "items" | "important" | "photos" | "updated">>) {
+    const { updated, ...rest } = patch;
+    await this.db
+      .update(t.notices)
+      .set({ ...rest, ...(updated !== undefined ? { updatedAt: updated } : {}) })
+      .where(and(eq(t.notices.id, id), eq(t.notices.orgId, this.orgId)));
+  }
+
+  async deleteNotice(id: number) {
+    // 전달 기록은 외래키(cascade)로 함께 지워진다
+    await this.db.delete(t.notices).where(and(eq(t.notices.id, id), eq(t.notices.orgId, this.orgId)));
   }
 
   async insertDelivery(d: Omit<DeliveryRow, "id">) {

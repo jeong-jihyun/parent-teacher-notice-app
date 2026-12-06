@@ -716,3 +716,11 @@
 .photoActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .photoActions .ctxBtn { min-height: 40px; }
 .linkBtn { border: 0; background: none; color: var(--muted); font: 600 13px var(--font); text-decoration: underline; cursor: pointer; }
+
+/* 알림장 고치기·지우기 */
+.editRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.editRow > a { flex: 0 0 auto; width: auto; padding: 0 18px; min-height: 44px; }
+.deleteBox { flex: 1 1 220px; }
+.deleteBox summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--danger); font-weight: 700; }
+.deleteBox form { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--danger-soft); }
+.deleteBtn { height: 44px; border: 0; border-radius: 12px; background: var(--danger); color: #fff; font: 700 15px var(--font); cursor: pointer; }

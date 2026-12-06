@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { NoticeError, openByToken, publish } from "@/engine";
+import { deleteNotice, editNotice, NoticeError, openByToken, publish } from "@/engine";
 import { signOut } from "@/auth";
 import { CTX_COOKIE, requireViewer, repoFor, photoStore } from "@/server/viewer";
 import { RuleError, setConsent } from "@/server/orgs";
@@ -109,4 +109,47 @@ export async function removeMyPhoto() {
   const v = await requireViewer();
   await clearProfilePhoto(v.db, new BlobPhotoStore("profiles"), v.userId);
   revalidatePath("/", "layout");
+}
+
+/** 알림장 고치기: 그 반에 쓸 수 있는 사람(담당 선생님·관리자)만 */
+export async function editNoticeAction(_prev: PublishState, formData: FormData): Promise<PublishState> {
+  const v = await requireViewer();
+  const repo = repoFor(v);
+  const noticeId = Number(formData.get("noticeId"));
+  const n = Number.isInteger(noticeId) ? await repo.noticeById(noticeId) : null;
+  if (!n || !v.writable.includes(n.classId)) return { error: "이 알림장은 고칠 수 없어요." };
+  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 10);
+  const rawHtml = String(formData.get("bodyHtml") ?? "");
+  const bodyHtml = rawHtml.trim() ? sanitizeNoticeHtml(rawHtml) : null;
+  const body = bodyHtml ? htmlToText(bodyHtml) : String(formData.get("body") ?? "");
+  try {
+    await editNotice(repo, photoStore(), {
+      noticeId,
+      title: String(formData.get("title") ?? ""),
+      body,
+      bodyHtml,
+      items: String(formData.get("items") ?? ""),
+      important: formData.get("important") === "1",
+      keepPhotoKeys: formData.getAll("keep").map(String),
+      photos: await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))),
+      kidsInPhotos: formData.getAll("kids").map(String),
+    });
+  } catch (e) {
+    if (e instanceof NoticeError) return { error: e.message, blocked: (e.details?.blockedChildren as string[] | undefined) ?? undefined };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  redirect(`/${n.kind === "announcement" ? "announcements" : "notices"}/${noticeId}`);
+}
+
+/** 알림장 지우기(확인 체크 필요) */
+export async function deleteNoticeAction(formData: FormData) {
+  const v = await requireViewer();
+  const repo = repoFor(v);
+  const noticeId = Number(formData.get("noticeId"));
+  const n = Number.isInteger(noticeId) ? await repo.noticeById(noticeId) : null;
+  if (!n || !v.writable.includes(n.classId) || formData.get("sure") !== "1") return;
+  await deleteNotice(repo, photoStore(), noticeId);
+  revalidatePath("/", "layout");
+  redirect(n.kind === "announcement" ? "/announcements" : "/notices");
 }

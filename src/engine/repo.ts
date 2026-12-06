@@ -20,6 +20,9 @@ export interface Repo {
   insertNotice(n: Omit<NoticeRow, "id">): Promise<NoticeRow>;
   noticeById(id: number): Promise<NoticeRow | null>;
   listNotices(classId: number): Promise<NoticeRow[]>; // 최신순
+  updateNotice(id: number, patch: Partial<Pick<NoticeRow, "title" | "body" | "bodyHtml" | "items" | "important" | "photos" | "updated">>): Promise<void>;
+  /** 알림장과 그 전달 기록을 지운다 */
+  deleteNotice(id: number): Promise<void>;
   countNotices(): Promise<number>;
 
   insertDelivery(d: Omit<DeliveryRow, "id">): Promise<DeliveryRow>;
@@ -135,6 +138,17 @@ export class MemoryRepo implements Repo {
 
   async countNotices() {
     return this.t.notices.length;
+  }
+
+  async updateNotice(id: number, patch: Partial<Pick<NoticeRow, "title" | "body" | "bodyHtml" | "items" | "important" | "photos" | "updated">>) {
+    const n = this.t.notices.find((x) => x.id === id);
+    if (!n) throw new Error(`notice ${id} not found`);
+    Object.assign(n, structuredClone(patch));
+  }
+
+  async deleteNotice(id: number) {
+    this.t.notices = this.t.notices.filter((n) => n.id !== id);
+    this.t.deliveries = this.t.deliveries.filter((d) => d.noticeId !== id);
   }
 
   async insertDelivery(d: Omit<DeliveryRow, "id">) {

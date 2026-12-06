@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { publishNotice, type PublishState } from "@/app/actions";
+import { editNoticeAction, publishNotice, type PublishState } from "@/app/actions";
 import { Icon } from "@/ui/Icon";
 import ui from "@/ui/ui.module.css";
 import s from "./compose.module.css";
@@ -11,7 +11,9 @@ const MAX_PHOTOS = 10;
 const MAX_BYTES = 8 * 1024 * 1024;
 const SEND_SIDE = 1280; // 서버 한도(4MB)에 10장이 들어가도록 보내기 전에 줄임. 서버에서 다시 EXIF 제거.
 
-type Photo = { id: string; file: File; url: string };
+/** 새 사진(file 있음) 또는 수정할 때 남겨 둔 기존 사진(key 있음) */
+type Photo = { id: string; url: string; file?: File; key?: string };
+export type EditInit = { noticeId: number; title: string; html: string; items: string | null; important: boolean; photos: { key: string; url: string }[] };
 let seq = 0;
 
 async function shrink(file: File): Promise<File> {
@@ -28,23 +30,38 @@ async function shrink(file: File): Promise<File> {
   return new File([blob], file.name.replace(/\.[^.]+$/, type === "image/png" ? ".png" : ".jpg"), { type });
 }
 
-export function ComposeForm({ className, classId, kind = "notice", kids }: { className: string; classId: number; kind?: "notice" | "announcement"; kids: { child: string; photoOk: boolean }[] }) {
-  const [state, action, pending] = useActionState<PublishState, FormData>(publishNotice, null);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [bodyHtml, setBodyHtml] = useState("");
-  const [items, setItems] = useState("");
-  const [important, setImportant] = useState(false);
-  const [photos, setPhotos] = useState<Photo[]>([]);
+export function ComposeForm({
+  className,
+  classId,
+  kind = "notice",
+  kids,
+  edit,
+}: {
+  className: string;
+  classId: number;
+  kind?: "notice" | "announcement";
+  kids: { child: string; photoOk: boolean }[];
+  edit?: EditInit;
+}) {
+  const [state, action, pending] = useActionState<PublishState, FormData>(edit ? editNoticeAction : publishNotice, null);
+  const [title, setTitle] = useState(edit?.title ?? "");
+  const [body, setBody] = useState(edit ? "-" : "");
+  const [bodyHtml, setBodyHtml] = useState(edit?.html ?? "");
+  const [items, setItems] = useState(edit?.items ?? "");
+  const [important, setImportant] = useState(edit?.important ?? false);
+  const [photos, setPhotos] = useState<Photo[]>(() => (edit?.photos ?? []).map((p) => ({ id: `k:${p.key}`, key: p.key, url: p.url })));
   const [picked, setPicked] = useState<string[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), [photos]);
+  // 화면을 떠날 때만 임시 주소를 정리한다(사진을 더 넣을 때 앞 사진이 사라지지 않게)
+  const urlsRef = useRef<string[]>([]);
+  useEffect(() => () => urlsRef.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  const newPhotos = photos.filter((p) => p.file);
 
   const blocked = useMemo(() => picked.filter((k) => !kids.find((x) => x.child === k)?.photoOk), [picked, kids]);
-  const needKids = photos.length > 0 && picked.length === 0;
+  const needKids = newPhotos.length > 0 && picked.length === 0;
   const canPost = title.trim() && body.trim() && [...body].length <= 2000 && !blocked.length && !needKids && !pending;
 
   async function addFiles(list: FileList | File[] | null): Promise<Photo[]> {
@@ -64,7 +81,9 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
       }
       try {
         const small = await shrink(f);
-        next.push({ id: `p${++seq}`, file: small, url: URL.createObjectURL(small) });
+        const url = URL.createObjectURL(small);
+        urlsRef.current.push(url);
+        next.push({ id: `p${++seq}`, file: small, url });
       } catch {
         setPhotoError(`사진을 읽을 수 없어요: ${f.name}`);
       }
@@ -81,15 +100,22 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
     fd.set("title", title);
     fd.set("body", body);
     // 본문 속 사진: 화면용 임시 번호 → 보내는 사진 순서 번호. 빠진 사진은 본문에서도 뺀다.
-    const order = new Map(photos.map((p, i) => [p.id, i]));
+    const order = new Map(newPhotos.map((p, i) => [p.id, i]));
+    const kept = new Set(photos.filter((p) => p.key).map((p) => p.id));
     fd.set(
       "bodyHtml",
-      bodyHtml.replace(/<img[^>]*data-photo="([^"]+)"[^>]*>/g, (_m, id: string) => (order.has(id) ? `<img data-photo="${order.get(id)}">` : "")),
+      bodyHtml.replace(/<img[^>]*data-photo="([^"]+)"[^>]*>/g, (_m, id: string) =>
+        order.has(id) ? `<img data-photo="${order.get(id)}">` : kept.has(id) ? `<img data-photo-key="${id.slice(2)}">` : "",
+      ),
     );
+    if (edit) {
+      fd.set("noticeId", String(edit.noticeId));
+      photos.filter((p) => p.key).forEach((p) => fd.append("keep", p.key!));
+    }
     fd.set("items", items);
     if (important) fd.set("important", "1");
-    photos.forEach((p) => fd.append("photos", p.file));
-    if (photos.length) picked.forEach((k) => fd.append("kids", k));
+    newPhotos.forEach((p) => fd.append("photos", p.file!));
+    if (newPhotos.length) picked.forEach((k) => fd.append("kids", k));
     setConfirming(false);
     startTransition(() => action(fd));
   }
@@ -121,6 +147,7 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
       <div className={s.field}>
         <span className={s.label}>내용</span>
         <RichEditor
+          initialHtml={edit?.html}
           onImages={async (files) => (await addFiles(files)).map((p) => ({ id: p.id, url: p.url }))}
           placeholder="오늘은 날씨가 좋아 바깥놀이를 진행했습니다."
           maxChars={2000}
@@ -152,7 +179,7 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
         </span>
         <div className={s.photos}>
           {photos.map((p, i) => (
-            <div key={p.url} className={s.photo}>
+            <div key={p.id} className={s.photo}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.url} alt={`첨부 사진 ${i + 1}`} />
               <button type="button" className={s.remove} aria-label={`사진 ${i + 1} 빼기`} onClick={() => setPhotos((x) => x.filter((y) => y !== p))}>
@@ -171,9 +198,9 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
         {photoError && <p className={s.error}>{photoError}</p>}
       </div>
 
-      {photos.length > 0 && (
+      {newPhotos.length > 0 && (
         <div className={s.field}>
-          <span className={s.label}>사진 속 아이</span>
+          <span className={s.label}>{edit ? "새로 넣은 사진 속 아이" : "사진 속 아이"}</span>
           <div className={s.chips} role="group" aria-label="사진에 나온 아이 선택">
             {kids.map((k) => {
               const on = picked.includes(k.child);
@@ -195,7 +222,7 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
         </div>
       )}
 
-      {photos.length > 0 && (
+      {newPhotos.length > 0 && (
         <div className={`${s.consent} ${blocked.length ? s.consentBad : needKids ? s.consentWait : s.consentOk}`} role="status">
           <Icon name={blocked.length ? "alert" : "shield"} />
           <div>
@@ -221,22 +248,22 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
 
       <button type="submit" className={ui.btn} disabled={!canPost}>
         <Icon name="send" size={20} />
-        {pending ? "게시 중…" : "게시하기"}
+        {pending ? (edit ? "저장 중…" : "게시 중…") : edit ? "고친 내용 저장" : "게시하기"}
       </button>
 
       {confirming && (
         <div className={s.sheetBack} onClick={() => setConfirming(false)}>
           <div className={s.sheet} role="dialog" aria-modal="true" aria-labelledby="confirm-title" onClick={(e) => e.stopPropagation()}>
             <p id="confirm-title" className={s.sheetTitle}>
-              {className} 보호자 {kids.length}명에게 게시할까요?
+              {edit ? "고친 내용으로 바꿀까요?" : `${className} 보호자 ${kids.length}명에게 게시할까요?`}
             </p>
-            <p className={s.sheetText}>보호자마다 개인 링크가 만들어져요. 실제 문자·알림은 아직 보내지 않아요.</p>
+            <p className={s.sheetText}>{edit ? "이미 확인한 보호자의 확인 기록은 그대로 남고, '수정됨'으로 표시돼요." : "보호자마다 개인 링크가 만들어져요. 실제 문자·알림은 아직 보내지 않아요."}</p>
             <div className={s.sheetBtns}>
               <button type="button" className={`${ui.btn} ${ui.btnSoft}`} onClick={() => setConfirming(false)}>
                 취소
               </button>
               <button type="button" className={ui.btn} onClick={submit} autoFocus>
-                게시하기
+                {edit ? "저장" : "게시하기"}
               </button>
             </div>
           </div>
