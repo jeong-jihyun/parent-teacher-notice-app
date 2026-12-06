@@ -1,0 +1,38 @@
+/* 1단계 임시 스타일. 디자인 시스템 토큰·컴포넌트는 3단계에서 정식으로 정의한다. */
+:root {
+  --color-ink: #233b63;
+  --color-blue: #4169d8;
+  --color-mint: #ddf4ea;
+  --color-apricot: #fff0df;
+  --color-canvas: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-text: #17243a;
+  --color-muted: #718096;
+  --color-danger: #d64c55;
+  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.53;
+  color: var(--color-text);
+  background: var(--color-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
