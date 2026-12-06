@@ -9,6 +9,7 @@ import { getRole } from "@/lib/role";
 import { noticeDetail } from "@/lib/views";
 import { Icon, TopBar, ui } from "@/ui";
 import { StaffAvatar } from "./Avatar";
+import { NoticeFiles } from "./NoticeFiles";
 import { ShareButton } from "./ShareButton";
 
 export async function NoticeDetail({ id, back, title }: { id: number; back: string; title: string }) {
@@ -43,6 +44,7 @@ export async function NoticeDetail({ id, back, title }: { id: number; back: stri
           </div>
         )}
         <NoticeBody body={n.body} bodyHtml={n.bodyHtml} />
+        <NoticeFiles files={v.files} />
         {n.items && (
           <div className={s.items}>
             <span className={s.itemsCheck}>

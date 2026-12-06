@@ -309,3 +309,15 @@
 .reasons { margin: -6px 0 0; padding: 12px 14px 12px 30px; border-radius: 14px; background: #fff8e6; color: #7a5a00; font-size: 13px; line-height: 1.6; }
 .chip[data-blocked]:not([aria-pressed="true"]) { border-style: dashed; color: var(--muted); }
 .noConsent { margin-left: 4px; font-size: 11px; font-weight: 700; color: var(--danger); }
+/* 첨부파일 */
+.fileList { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fileItem { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--line); }
+.fileItem[data-error] { border-color: var(--danger); background: var(--danger-soft); }
+.fileIcon { font-size: 22px; }
+.fileName { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.fileName b { font-size: 14px; color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileName small { font-size: 12px; color: var(--muted); }
+.fileBar { height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.fileBar span { display: block; height: 100%; background: var(--teal); transition: width .2s; }
+.fileRemove { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--navy); color: #fff; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
+.fileAdd { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px dashed #9fc7cf; background: #f2fafc; color: #3b7f8f; font: 700 14px var(--font); cursor: pointer; }

@@ -7,8 +7,9 @@ import { Color, TextStyle } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
 import { Placeholder } from "@tiptap/extensions";
 import Image from "@tiptap/extension-image";
+import Youtube from "@tiptap/extension-youtube";
 import { useEffect, useRef, useState } from "react";
-import { HIGHLIGHTS, TEXT_COLORS } from "@/lib/rich-text";
+import { HIGHLIGHTS, TEXT_COLORS, youtubeId } from "@/lib/rich-text";
 import s from "./editor.module.css";
 
 type Added = { id: string; url: string };
@@ -64,7 +65,20 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
       undo: e.can().undo(), redo: e.can().redo(),
     }),
   });
-  const [panel, setPanel] = useState<null | "color" | "link">(null);
+  const [panel, setPanel] = useState<null | "color" | "link" | "youtube">(null);
+  const [yt, setYt] = useState("");
+  const [ytErr, setYtErr] = useState<string | null>(null);
+  function applyYoutube() {
+    const id = youtubeId(yt);
+    if (!id) {
+      setYtErr("유튜브 영상 주소를 붙여 넣어 주세요 (예: https://youtu.be/…)");
+      return;
+    }
+    c().setYoutubeVideo({ src: `https://www.youtube-nocookie.com/embed/${id}` }).createParagraphNear().run();
+    setPanel(null);
+    setYt("");
+    setYtErr(null);
+  }
   const [url, setUrl] = useState("");
   // 주의: chain().focus()는 만드는 순간 커서를 에디터로 옮긴다. 그러니 버튼을 누를 때만 만든다.
   const c = () => editor.chain().focus();
@@ -104,10 +118,13 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
           🔗
         </Btn>
         <Btn label="사진 넣기" onClick={() => fileRef.current?.click()}>📷</Btn>
+        <Btn label="유튜브 영상 넣기" on={panel === "youtube"} onClick={() => setPanel(panel === "youtube" ? null : "youtube")}>
+          <span className={s.ytIcon}>▶</span>
+        </Btn>
         <input
           ref={fileRef}
           type="file"
-          accept="image/jpeg,image/png"
+          accept="image/*"
           multiple
           hidden
           onChange={async (e) => {
@@ -134,6 +151,27 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
               onMouseDown={(e) => e.preventDefault()} onClick={() => c().toggleHighlight({ color: col }).run()} />
           ))}
           <button type="button" className={s.clear} onMouseDown={(e) => e.preventDefault()} onClick={() => c().unsetHighlight().unsetColor().run()}>지우기</button>
+        </div>
+      )}
+      {panel === "youtube" && (
+        <div className={s.panel}>
+          <input
+            className={s.linkInput}
+            value={yt}
+            onChange={(e) => setYt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                applyYoutube();
+              }
+            }}
+            placeholder="유튜브 주소 붙여 넣기 (https://youtu.be/…)"
+            aria-label="유튜브 주소"
+            inputMode="url"
+            autoFocus
+          />
+          <button type="button" className={s.apply} onClick={applyYoutube}>넣기</button>
+          {ytErr && <p className={s.panelErr}>{ytErr}</p>}
         </div>
       )}
       {panel === "link" && (
@@ -179,6 +217,7 @@ export function RichEditor({ placeholder, initialHtml, onChange, onImages, maxCh
       Highlight.configure({ multicolor: true }),
       Placeholder.configure({ placeholder: placeholder ?? "" }),
       PhotoImage,
+      Youtube.configure({ nocookie: true, controls: true, modestBranding: true, HTMLAttributes: { class: "notice-yt-edit" } }),
     ],
     editorProps: {
       // 사진 붙여넣기·끌어다 놓기 → 첨부 목록에 넣고 본문에 표시

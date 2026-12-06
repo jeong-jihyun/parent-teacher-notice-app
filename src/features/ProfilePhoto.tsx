@@ -33,7 +33,7 @@ export function ProfilePhoto({ has }: { has: boolean }) {
       <input
         ref={ref}
         type="file"
-        accept="image/jpeg,image/png"
+        accept="image/*"
         hidden
         onChange={async (e) => {
           setErr(null);

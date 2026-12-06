@@ -10,6 +10,7 @@ import { RuleError, setConsent } from "@/server/orgs";
 import { htmlToText, sanitizeNoticeHtml } from "@/lib/rich-text";
 import { clearProfilePhoto, setProfilePhoto } from "@/server/avatar";
 import { BlobPhotoStore } from "@/server/blob-store";
+import { checkUploadedFiles, noticeFiles, removeBlobs, setNoticeFiles } from "@/server/notice-files";
 
 /** 역할 전환(관리자·선생님·보호자) — 내가 가진 역할 중에서만 고를 수 있다. */
 export async function switchContext(formData: FormData) {
@@ -53,13 +54,20 @@ export async function publishNotice(_prev: PublishState, formData: FormData): Pr
   const classId = Number(formData.get("classId"));
   const cls = v.classes.find((c) => c.id === classId);
   if (!cls || !v.writable.includes(classId)) return { error: "이 반에는 알림장을 쓸 수 없어요." };
-  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 3);
+  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 10);
   const author = v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${cls.name} ${v.teacherName} 선생님`;
   // 서식 본문은 서버에서 다시 정제하고, 글자 수 규칙은 글자만 뽑아 검사한다.
   const rawHtml = String(formData.get("bodyHtml") ?? "");
   const bodyHtml = rawHtml.trim() ? sanitizeNoticeHtml(rawHtml) : null;
   const body = bodyHtml ? htmlToText(bodyHtml) : String(formData.get("body") ?? "");
   let noticeId: number;
+  let attached;
+  try {
+    attached = await checkUploadedFiles(String(formData.get("files") ?? "[]"));
+  } catch (e) {
+    if (e instanceof RuleError) return { error: e.message };
+    throw e;
+  }
   try {
     const r = await publish(repoFor(v), photoStore(), {
       className: cls.name,
@@ -75,6 +83,7 @@ export async function publishNotice(_prev: PublishState, formData: FormData): Pr
       sender: null, // 실제 발송 없음
     });
     noticeId = r.noticeId;
+    if (attached.length) await setNoticeFiles(v.db, v.orgId, noticeId, attached);
   } catch (e) {
     if (e instanceof NoticeError) {
       const msg = e.message.includes("등록된 보호자가 없습니다") ? "이 반에 등록된 아이가 없어요. 관리자 화면에서 명단을 먼저 넣어 주세요." : e.message;
@@ -122,6 +131,16 @@ export async function editNoticeAction(_prev: PublishState, formData: FormData):
   const rawHtml = String(formData.get("bodyHtml") ?? "");
   const bodyHtml = rawHtml.trim() ? sanitizeNoticeHtml(rawHtml) : null;
   const body = bodyHtml ? htmlToText(bodyHtml) : String(formData.get("body") ?? "");
+  const before = await noticeFiles(v.db, noticeId);
+  const keepFiles = new Set(formData.getAll("keepFile").map(String));
+  let added;
+  try {
+    added = await checkUploadedFiles(String(formData.get("files") ?? "[]"));
+    if (before.filter((f) => keepFiles.has(f.key)).length + added.length > 5) throw new RuleError("첨부파일은 5개까지 올릴 수 있어요");
+  } catch (e) {
+    if (e instanceof RuleError) return { error: e.message };
+    throw e;
+  }
   try {
     await editNotice(repo, photoStore(), {
       noticeId,
@@ -134,6 +153,8 @@ export async function editNoticeAction(_prev: PublishState, formData: FormData):
       photos: await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))),
       kidsInPhotos: formData.getAll("kids").map(String),
     });
+    await setNoticeFiles(v.db, v.orgId, noticeId, [...before.filter((f) => keepFiles.has(f.key)), ...added]);
+    await removeBlobs(before.filter((f) => !keepFiles.has(f.key)).map((f) => f.key));
   } catch (e) {
     if (e instanceof NoticeError) return { error: e.message, blocked: (e.details?.blockedChildren as string[] | undefined) ?? undefined };
     throw e;
@@ -149,7 +170,9 @@ export async function deleteNoticeAction(formData: FormData) {
   const noticeId = Number(formData.get("noticeId"));
   const n = Number.isInteger(noticeId) ? await repo.noticeById(noticeId) : null;
   if (!n || !v.writable.includes(n.classId) || formData.get("sure") !== "1") return;
+  const files = await noticeFiles(v.db, noticeId);
   await deleteNotice(repo, photoStore(), noticeId);
+  await removeBlobs(files.map((f) => f.key));
   revalidatePath("/", "layout");
   redirect(n.kind === "announcement" ? "/announcements" : "/notices");
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "notices" ADD COLUMN "files" jsonb DEFAULT '[]'::jsonb NOT NULL;

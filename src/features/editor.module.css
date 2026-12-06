@@ -29,3 +29,9 @@
 .content :global(p.is-editor-empty:first-child)::before { content: attr(data-placeholder); color: var(--muted); float: left; height: 0; pointer-events: none; }
 .content :global(img.notice-photo) { display: block; max-width: 100%; height: auto; border-radius: 14px; margin: 8px 0; }
 .content :global(img.notice-photo.ProseMirror-selectednode) { outline: 3px solid var(--teal); }
+.ytIcon { display: inline-grid; place-items: center; width: 24px; height: 17px; border-radius: 5px; background: #e33; color: #fff; font-size: 10px; }
+.btn[aria-pressed="true"] .ytIcon { background: #fff; color: #e33; }
+.panelErr { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--danger); }
+.content :global(div[data-youtube-video]) { margin: 8px 0; }
+.content :global(div[data-youtube-video] iframe) { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: 14px; pointer-events: none; }
+.content :global(div[data-youtube-video].ProseMirror-selectednode iframe) { outline: 3px solid var(--teal); }

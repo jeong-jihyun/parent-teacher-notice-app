@@ -175,6 +175,7 @@ export const consentLogs = pgTable("consent_logs", {
 });
 
 // ===== 알림장 =====
+export type NoticeFile = { key: string; name: string; size: number; type: string };
 export const notices = pgTable(
   "notices",
   {
@@ -190,6 +191,8 @@ export const notices = pgTable(
     author: text(),
     authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
     photos: jsonb().$type<{ key: string; format: "jpeg" | "png"; width: number; height: number; bytes: number }[]>().notNull().default(sql`'[]'::jsonb`),
+    /** 첨부파일(문서). 사진·동영상은 동의 확인을 거치는 사진 칸으로만 받는다 */
+    files: jsonb().$type<NoticeFile[]>().notNull().default(sql`'[]'::jsonb`),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }),
   },

@@ -33,3 +33,15 @@ describe("본문 사진", () => {
     expect([...inlinePhotoKeys(html)]).toEqual(["notices/k1.jpg"]);
   });
 });
+
+describe("유튜브 영상", () => {
+  it("유튜브 틀만 영상 번호로 남기고 다른 iframe은 버린다", async () => {
+    const { withYoutube, youtubeId } = await import("../rich-text");
+    expect(youtubeId("https://youtu.be/dQw4w9WgXcQ?t=3")).toBe("dQw4w9WgXcQ");
+    expect(youtubeId("https://www.youtube.com/shorts/abcDEF12345")).toBe("abcDEF12345");
+    expect(youtubeId("https://evil.test/embed/abcdefghijk")).toBeNull();
+    const out = sanitizeNoticeHtml('<div data-youtube-video=""><iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?controls=1" width="640"></iframe></div><iframe src="https://evil.test/x"></iframe><div data-youtube="x&quot;onload"></div>');
+    expect(out).toBe('<div data-youtube="dQw4w9WgXcQ"></div>');
+    expect(withYoutube(out)).toContain('src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"');
+  });
+});

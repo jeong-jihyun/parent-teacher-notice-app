@@ -6,6 +6,7 @@ import { Icon } from "@/ui/Icon";
 import ui from "@/ui/ui.module.css";
 import s from "./compose.module.css";
 import { RichEditor } from "./RichEditor";
+import { FileAttach, type AttachItem } from "./FileAttach";
 
 const MAX_PHOTOS = 10;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -13,7 +14,15 @@ const SEND_SIDE = 1280; // 서버 한도(4MB)에 10장이 들어가도록 보내
 
 /** 새 사진(file 있음) 또는 수정할 때 남겨 둔 기존 사진(key 있음) */
 type Photo = { id: string; url: string; file?: File; key?: string };
-export type EditInit = { noticeId: number; title: string; html: string; items: string | null; important: boolean; photos: { key: string; url: string }[] };
+export type EditInit = {
+  noticeId: number;
+  title: string;
+  html: string;
+  items: string | null;
+  important: boolean;
+  photos: { key: string; url: string }[];
+  files: { key: string; name: string; size: number }[];
+};
 let seq = 0;
 
 async function shrink(file: File): Promise<File> {
@@ -51,6 +60,7 @@ export function ComposeForm({
   const [important, setImportant] = useState(edit?.important ?? false);
   const [photos, setPhotos] = useState<Photo[]>(() => (edit?.photos ?? []).map((p) => ({ id: `k:${p.key}`, key: p.key, url: p.url })));
   const [picked, setPicked] = useState<string[]>([]);
+  const [attach, setAttach] = useState<AttachItem[]>(() => (edit?.files ?? []).map((f) => ({ id: `k:${f.key}`, key: f.key, name: f.name, size: f.size, existing: true, progress: 100 })));
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -70,6 +80,8 @@ export function ComposeForm({
     [...body].length > 2000 && "내용이 2,000자를 넘었어요.",
     needKids && "사진에 나온 아이를 골라 주세요(사진 속 아이 칸).",
     blocked.length > 0 && `사진 공개에 동의하지 않은 아이가 있어요: ${blocked.join(", ")}`,
+    attach.some((f) => !f.key && !f.error) && "첨부파일을 올리는 중이에요. 잠시만 기다려 주세요.",
+    attach.some((f) => f.error) && "올리지 못한 첨부파일이 있어요. 빼고 다시 넣어 주세요.",
   ].filter(Boolean) as string[];
   const canPost = !reasons.length && !pending;
 
@@ -80,8 +92,9 @@ export function ComposeForm({
     if (files.length > room) setPhotoError(`사진은 최대 ${MAX_PHOTOS}장까지 올릴 수 있어요.`);
     const next: Photo[] = [];
     for (const f of files.slice(0, room)) {
-      if (!["image/jpeg", "image/png"].includes(f.type)) {
-        setPhotoError(`JPEG·PNG 사진만 올릴 수 있어요: ${f.name}`);
+      // 앨범·카메라 어느 형식이든 받아서 보내기 전에 JPEG(PNG는 PNG)로 바꾼다
+      if (f.type && !f.type.startsWith("image/")) {
+        setPhotoError(`사진만 넣을 수 있어요: ${f.name}`);
         continue;
       }
       if (f.size > MAX_BYTES) {
@@ -94,7 +107,7 @@ export function ComposeForm({
         urlsRef.current.push(url);
         next.push({ id: `p${++seq}`, file: small, url });
       } catch {
-        setPhotoError(`사진을 읽을 수 없어요: ${f.name}`);
+        setPhotoError(`이 사진 형식은 읽을 수 없어요: ${f.name} (JPEG·PNG로 바꿔 주세요)`);
       }
     }
     setPhotos((p) => [...p, ...next]);
@@ -117,6 +130,8 @@ export function ComposeForm({
         order.has(id) ? `<img data-photo="${order.get(id)}">` : kept.has(id) ? `<img data-photo-key="${id.slice(2)}">` : "",
       ),
     );
+    fd.set("files", JSON.stringify(attach.filter((f) => f.key && !f.existing).map((f) => ({ key: f.key, name: f.name }))));
+    attach.filter((f) => f.existing).forEach((f) => fd.append("keepFile", f.key!));
     if (edit) {
       fd.set("noticeId", String(edit.noticeId));
       photos.filter((p) => p.key).forEach((p) => fd.append("keep", p.key!));
@@ -203,9 +218,11 @@ export function ComposeForm({
             </button>
           )}
         </div>
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => addFiles(e.target.files)} />
         {photoError && <p className={s.error}>{photoError}</p>}
       </div>
+
+      <FileAttach classId={classId} items={attach} setItems={setAttach} />
 
       {newPhotos.length > 0 && (
         <div className={s.field}>

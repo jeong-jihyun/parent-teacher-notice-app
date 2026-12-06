@@ -2,6 +2,7 @@
 import { deliveryList, type NoticeRow } from "@/engine";
 import { requireViewer, repoFor } from "@/server/viewer";
 import { noticeAuthor } from "@/server/avatar";
+import { noticeFiles } from "@/server/notice-files";
 import type { Role } from "./role";
 
 export const photoUrl = (key: string) => `/api/photos/${encodeURIComponent(key)}`;
@@ -66,5 +67,6 @@ export async function noticeDetail(id: number, _role: Role) {
     myReadAt: myD?.readAt ?? null,
     canEdit: v.writable.includes(n.classId),
     authorRef: await noticeAuthor(v.db, n.id),
+    files: await noticeFiles(v.db, n.id),
   };
 }

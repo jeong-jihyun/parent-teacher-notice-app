@@ -24,10 +24,23 @@ const keepColor = (v: string) => {
   return null;
 };
 
+const YT_ID = /^[\w-]{6,20}$/;
+/** 유튜브 주소(보기·짧은 주소·embed·shorts) → 영상 번호 */
+export function youtubeId(url: string): string | null {
+  const m = url.trim().match(/^(?:https?:)?\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/|youtube-nocookie\.com\/embed\/)([\w-]{6,20})/i);
+  return m ? m[1] : null;
+}
+
 export function sanitizeNoticeHtml(html: string): string {
+  // 에디터의 유튜브 틀(div > iframe)은 영상 번호만 남긴 자리표시로 바꾼다. 다른 iframe은 모두 버린다.
+  html = html.replace(/<div[^>]*data-youtube-video[^>]*>\s*(<iframe[^>]*>\s*<\/iframe>)?\s*<\/div>|<iframe[^>]*>\s*<\/iframe>/gi, (m) => {
+    const src = m.match(/src="([^"]+)"/i)?.[1] ?? "";
+    const id = youtubeId(src);
+    return id ? `<div data-youtube="${id}"></div>` : "";
+  });
   const clean = sanitizeHtml(html, {
-    allowedTags: ["p", "br", "strong", "b", "em", "i", "u", "s", "h2", "h3", "ul", "ol", "li", "blockquote", "a", "span", "mark", "hr", "img"],
-    allowedAttributes: { a: ["href", "target", "rel"], span: ["style"], mark: ["style", "data-color"], img: ["data-photo", "data-photo-key"] },
+    allowedTags: ["p", "br", "strong", "b", "em", "i", "u", "s", "h2", "h3", "ul", "ol", "li", "blockquote", "a", "span", "mark", "hr", "img", "div"],
+    allowedAttributes: { a: ["href", "target", "rel"], span: ["style"], mark: ["style", "data-color"], img: ["data-photo", "data-photo-key"], div: ["data-youtube"] },
     allowedSchemes: ["http", "https", "mailto", "tel"],
     allowedStyles: { span: { color: [/.*/] }, mark: { "background-color": [/.*/] } },
     transformTags: {
@@ -38,6 +51,7 @@ export function sanitizeNoticeHtml(html: string): string {
     },
     exclusiveFilter: (frame) =>
       (frame.tag === "span" && !frame.attribs.style) ||
+      (frame.tag === "div" && !YT_ID.test(frame.attribs["data-youtube"] ?? "")) ||
       // 사진은 앱이 저장한 사진만(올릴 때: 순서 번호, 저장 뒤: 열쇠). 외부 주소·data: 이미지는 버린다.
       (frame.tag === "img" && !/^\d{1,2}$/.test(frame.attribs["data-photo"] ?? "") && !PHOTO_KEY.test(frame.attribs["data-photo-key"] ?? "")),
   });
@@ -79,4 +93,16 @@ export function withPhotoUrls(html: string, url: (key: string) => string): strin
   return html.replace(/<img[^>]*data-photo-key="([^"]+)"[^>]*>/g, (_m, key: string) =>
     PHOTO_KEY.test(key) ? `<img src="${url(key).replace(/"/g, "&quot;")}" alt="알림장 사진" loading="lazy">` : "",
   );
+}
+
+/** 저장된 유튜브 자리표시 → 보여 줄 때 영상 틀(쿠키를 남기지 않는 주소) */
+export function withYoutube(html: string): string {
+  return html.replace(/<div data-youtube="([\w-]{6,20})"><\/div>/g, (_m, id: string) =>
+    `<div class="notice-yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="유튜브 영상" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`,
+  );
+}
+
+/** 고칠 때 에디터가 알아보는 유튜브 틀로 되돌린다 */
+export function youtubeForEditor(html: string): string {
+  return html.replace(/<div data-youtube="([\w-]{6,20})"><\/div>/g, (_m, id: string) => `<div data-youtube-video><iframe src="https://www.youtube-nocookie.com/embed/${id}"></iframe></div>`);
 }

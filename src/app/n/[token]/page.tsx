@@ -6,6 +6,8 @@ import s from "@/app/(app)/screens.module.css";
 import { NoticeError, openByToken } from "@/engine";
 import { StaffAvatar } from "@/features/Avatar";
 import { noticeAuthor } from "@/server/avatar";
+import { noticeFiles } from "@/server/notice-files";
+import { NoticeFiles } from "@/features/NoticeFiles";
 import { getDb } from "@/db";
 import { DrizzleRepo, orgIdForToken } from "@/server/drizzle-repo";
 import { connection } from "next/server";
@@ -32,6 +34,7 @@ async function Opened({ params }: { params: PageProps<"/n/[token]">["params"] })
   if (!n) return <InvalidLink />;
   const inline = inlinePhotoKeys(n.bodyHtml);
   const author = await noticeAuthor(db, n.noticeId);
+  const files = await noticeFiles(db, n.noticeId);
   const [first, ...rest] = n.photos.filter((ph) => !inline.has(ph.key));
   return (
     <div className={`${s.pad} ${s.stack} ${s.wrap}`}>
@@ -53,6 +56,7 @@ async function Opened({ params }: { params: PageProps<"/n/[token]">["params"] })
         </div>
       )}
       <NoticeBody body={n.body} bodyHtml={n.bodyHtml} token={token} />
+      <NoticeFiles files={files} token={token} />
       {n.items && (
         <div className={s.items}>
           <span className={s.itemsCheck}>

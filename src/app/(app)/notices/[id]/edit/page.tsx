@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ComposeForm } from "@/features/ComposeForm";
-import { sanitizeNoticeHtml } from "@/lib/rich-text";
+import { sanitizeNoticeHtml, youtubeForEditor } from "@/lib/rich-text";
 import { photoUrl } from "@/lib/views";
 import { requireViewer, repoFor } from "@/server/viewer";
+import { noticeFiles } from "@/server/notice-files";
 import { TopBar } from "@/ui";
 import s from "../../../screens.module.css";
 
@@ -18,7 +19,7 @@ async function Edit({ params }: { params: PageProps<"/notices/[id]/edit">["param
   const kids = (await repo.activeGuardians(n.classId)).map((g) => ({ child: g.child, photoOk: g.photoOk })).sort((a, b) => a.child.localeCompare(b.child, "ko"));
   // 저장된 본문 → 에디터용(본문 사진은 화면 주소를 붙여 보여 주고, 저장할 때 다시 열쇠로 바꾼다)
   const html = n.bodyHtml
-    ? sanitizeNoticeHtml(n.bodyHtml).replace(/<img[^>]*data-photo-key="([^"]+)"[^>]*>/g, (_m, k: string) => `<img data-photo="k:${k}" src="${photoUrl(k)}">`)
+    ? youtubeForEditor(sanitizeNoticeHtml(n.bodyHtml)).replace(/<img[^>]*data-photo-key="([^"]+)"[^>]*>/g, (_m, k: string) => `<img data-photo="k:${k}" src="${photoUrl(k)}">`)
     : n.body.split("\n").map((l) => `<p>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join("");
   return (
     <div className={`${s.pad} ${s.wrap}`}>
@@ -27,7 +28,7 @@ async function Edit({ params }: { params: PageProps<"/notices/[id]/edit">["param
         classId={cls.id}
         kind={n.kind}
         kids={kids}
-        edit={{ noticeId: n.id, title: n.title, html, items: n.items, important: n.important, photos: n.photos.map((p) => ({ key: p.key, url: photoUrl(p.key) })) }}
+        edit={{ noticeId: n.id, title: n.title, html, items: n.items, important: n.important, photos: n.photos.map((p) => ({ key: p.key, url: photoUrl(p.key) })), files: (await noticeFiles(v.db, n.id)).map((f) => ({ key: f.key, name: f.name, size: f.size })) }}
       />
     </div>
   );
