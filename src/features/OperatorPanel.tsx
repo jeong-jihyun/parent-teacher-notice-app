@@ -1,4 +1,5 @@
 /** 최고관리자 화면: 승인 대기·기관 직접 등록·기관 관리로 들어가기 */
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -173,7 +174,7 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
       </section>
 
       <p className={p.muted} style={{ gridColumn: "1 / -1" }}>
-        <a className={p.back} href="/operator/templates">메일·문자 템플릿 미리보기 →</a>
+        <Link className={p.back} href="/operator/templates">메일·문자 템플릿 미리보기 →</Link>
       </p>
       <section className={p.card} style={{ gridColumn: "1 / -1" }}>
         <h2 className={p.h2}>③ 이용 중인 기관 {active.length}곳</h2>
