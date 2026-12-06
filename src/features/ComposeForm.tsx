@@ -1,5 +1,6 @@
 "use client";
 
+import { NeedDialog } from "./NeedDialog";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { editNoticeAction, publishNotice, type PublishState } from "@/app/actions";
 import { Icon } from "@/ui/Icon";
@@ -74,6 +75,7 @@ export function ComposeForm({
   const blocked = useMemo(() => picked.filter((k) => !kids.find((x) => x.child === k)?.photoOk), [picked, kids]);
   const needKids = newPhotos.length > 0 && picked.length === 0;
   // 게시하기가 꺼져 있을 때 이유를 바로 알려 준다
+  const [need, setNeed] = useState<string[] | null>(null);
   const reasons = [
     !kids.length && "이 반에 원아가 없어요. 관리 화면에서 원아 명단을 먼저 넣어 주세요.",
     !title.trim() && "제목을 적어 주세요.",
@@ -84,7 +86,6 @@ export function ComposeForm({
     attach.some((f) => !f.key && !f.error) && "첨부파일을 올리는 중이에요. 잠시만 기다려 주세요.",
     attach.some((f) => f.error) && "올리지 못한 첨부파일이 있어요. 빼고 다시 넣어 주세요.",
   ].filter(Boolean) as string[];
-  const canPost = !reasons.length && !pending;
 
   async function addFiles(list: FileList | File[] | null): Promise<Photo[]> {
     setPhotoError(null);
@@ -150,7 +151,8 @@ export function ComposeForm({
       className={s.form}
       onSubmit={(e) => {
         e.preventDefault();
-        if (canPost) setConfirming(true);
+        if (reasons.length) setNeed(reasons);
+        else if (!pending) setConfirming(true);
       }}
     >
       <div className={s.field}>
@@ -276,7 +278,8 @@ export function ComposeForm({
         </p>
       )}
 
-      <button type="submit" className={ui.btn} disabled={!canPost}>
+      <NeedDialog items={need} onClose={() => setNeed(null)} title="아직 게시할 수 없어요" />
+      <button type="submit" className={ui.btn} disabled={pending}>
         <Icon name="send" size={20} />
         {pending ? (edit ? "저장 중…" : "게시 중…") : edit ? "고친 내용 저장" : "게시하기"}
       </button>

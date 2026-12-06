@@ -147,7 +147,7 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
             </select>
             <input className={p.input} style={{ width: 90 }} name="gb" type="number" min="0.5" step="0.5" max={poolLeft / GB} defaultValue={Math.min(5, poolLeft / GB)} aria-label="매달 GB" />
             <span className={p.muted}>GB/월</span>
-            <button className={`${p.btn} ${p.small}`} disabled={poolLeft <= 0}>지급</button>
+            <button className={`${p.btn} ${p.small}`}>지급</button>
           </form>
         )}
       </section>

@@ -5,6 +5,7 @@ import { startTransition, useActionState, useRef, useState } from "react";
 import { stripMoov, topLevelBoxes } from "@/lib/mp4meta";
 import { addPhotosAction, addYoutubeAction, finishVideoAction, startVideoAction, type FormState } from "./actions";
 import { PhotoFileInput } from "@/features/PhotoFileInput";
+import { NeedDialog } from "@/features/NeedDialog";
 import a from "./album.module.css";
 
 type Kid = { child: string; photoOk: boolean };
@@ -82,6 +83,7 @@ export function AlbumUpload({
   const [video, setVideo] = useState<{ file: File; seconds: number } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [msg, setMsg] = useState<FormState>(null);
+  const [need, setNeed] = useState<string[] | null>(null);
   const [pState, photoAction, pPending] = useActionState<FormState, FormData>(addPhotosAction, null);
   const [yState, ytAction, yPending] = useActionState<FormState, FormData>(addYoutubeAction, null);
   const kids = kidsByClass[classId] ?? [];
@@ -120,6 +122,7 @@ export function AlbumUpload({
 
   return (
     <section className={a.card} aria-label="앨범에 올리기">
+      <NeedDialog items={need} onClose={() => setNeed(null)} title="아직 올릴 수 없어요" />
       <div className={a.tabs}>
         <button type="button" className={a.tab} aria-pressed={mode === "photo"} onClick={() => setMode("photo")}>📷 사진</button>
         {canVideo && <button type="button" className={a.tab} aria-pressed={mode === "video"} onClick={() => setMode("video")}>🎬 동영상</button>}
@@ -137,6 +140,8 @@ export function AlbumUpload({
           style={{ boxShadow: "none", padding: 0 }}
           onSubmit={(e) => {
             e.preventDefault();
+            const r = [!photos.length && "올릴 사진을 골라 주세요.", !picked.length && "사진에 나온 아이를 골라 주세요.", blocked && "사진 공개에 동의하지 않은 아이는 올릴 수 없어요. 기관 관리에서 동의를 확인해 주세요."].filter(Boolean) as string[];
+            if (r.length) return setNeed(r);
             const fd = new FormData();
             fd.set("classId", String(classId));
             fd.set("caption", caption);
@@ -158,7 +163,7 @@ export function AlbumUpload({
           <input className={a.input} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder="설명 (선택)" />
           {pState?.error && <p className={a.err}>{pState.error}</p>}
           {pState?.ok && <p className={a.ok}>{pState.ok}</p>}
-          <button className={a.btn} disabled={pPending || !photos.length || !picked.length || blocked}>{pPending ? "올리는 중…" : "앨범에 올리기"}</button>
+          <button className={a.btn} disabled={pPending}>{pPending ? "올리는 중…" : "앨범에 올리기"}</button>
         </form>
       )}
 
@@ -196,7 +201,11 @@ export function AlbumUpload({
           {progress !== null && <span className={a.progress}><i style={{ width: `${progress}%` }} /></span>}
           {msg?.error && <p className={a.err}>{msg.error}</p>}
           {msg?.ok && <p className={a.ok}>{msg.ok}</p>}
-          <button type="button" className={a.btn} disabled={progress !== null || !video || !picked.length || blocked} onClick={uploadVideo}>
+          <button type="button" className={a.btn} disabled={progress !== null} onClick={() => {
+            const r = [!video && "올릴 동영상을 골라 주세요.", !picked.length && "영상에 나온 아이를 골라 주세요.", blocked && "사진 공개에 동의하지 않은 아이는 올릴 수 없어요. 기관 관리에서 동의를 확인해 주세요."].filter(Boolean) as string[];
+            if (r.length) setNeed(r);
+            else uploadVideo();
+          }}>
             {progress !== null ? `올리는 중 ${progress}%` : "동영상 올리기"}
           </button>
           <p className={a.muted}>올리기 전에 촬영 위치 정보를 지우고, 올린 뒤 서버에서 한 번 더 확인해요.</p>

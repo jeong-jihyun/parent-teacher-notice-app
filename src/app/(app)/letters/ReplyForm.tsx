@@ -1,6 +1,7 @@
 "use client";
 
 /** 보호자 회신: 답하기 + 손가락 서명 */
+import { NeedDialog } from "@/features/NeedDialog";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { LetterAnswer, LetterQuestion } from "@/db/schema";
 import { replyAction, type FormState } from "./actions";
@@ -88,6 +89,7 @@ export function ReplyForm({
   const set = (id: string, v: LetterAnswer) => setAns((x) => ({ ...x, [id]: v }));
 
   const missing = questions.filter((q) => q.required && (q.type === "agree" ? ans[q.id] !== true : q.type === "multi" ? !(ans[q.id] as string[] | undefined)?.length : !String(ans[q.id] ?? "").trim()));
+  const [need, setNeed] = useState<string[] | null>(null);
   const reasons = [
     missing.length > 0 && `꼭 답해야 하는 질문이 ${missing.length}개 남았어요.`,
     needSignature && !sig && (initial ? "고쳐서 다시 내려면 서명을 다시 해 주세요." : "서명해 주세요."),
@@ -99,7 +101,7 @@ export function ReplyForm({
       className={s.card}
       onSubmit={(e) => {
         e.preventDefault();
-        if (reasons.length) return;
+        if (reasons.length) return setNeed(reasons);
         const fd = new FormData();
         fd.set("letterId", String(letterId));
         fd.set("childId", String(childId));
@@ -139,7 +141,8 @@ export function ReplyForm({
       )}
       {state?.error && <p className={s.err} role="alert">{state.error}</p>}
       {state?.ok && <p className={s.ok} role="status">{state.ok}</p>}
-      <button type="submit" className={s.btn} disabled={pending || reasons.length > 0}>{pending ? "보내는 중…" : initial ? "고친 회신 보내기" : "회신 보내기"}</button>
+      <NeedDialog items={need} onClose={() => setNeed(null)} title="아직 회신을 보낼 수 없어요" />
+      <button type="submit" className={s.btn} disabled={pending}>{pending ? "보내는 중…" : initial ? "고친 회신 보내기" : "회신 보내기"}</button>
       {!pending && reasons.length > 0 && <ul className={`${s.muted} ${s.reasons}`}>{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
     </form>
   );

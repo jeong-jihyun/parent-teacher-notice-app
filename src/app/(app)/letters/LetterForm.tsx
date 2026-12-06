@@ -1,6 +1,7 @@
 "use client";
 
 /** 가정통신문 쓰기: 받는 반·마감일·서명 여부·질문 만들기 */
+import { NeedDialog } from "@/features/NeedDialog";
 import { startTransition, useActionState, useState } from "react";
 import { RichEditor } from "@/features/RichEditor";
 import { createLetterAction, type FormState } from "./actions";
@@ -22,6 +23,7 @@ export function LetterForm({ classes, minDate }: { classes: { id: number; name: 
   const [qs, setQs] = useState<Q[]>([blank("agree")]);
   const set = (k: number, p: Partial<Q>) => setQs((x) => x.map((q) => (q.key === k ? { ...q, ...p } : q)));
 
+  const [need, setNeed] = useState<string[] | null>(null);
   const reasons = [
     !title.trim() && "제목을 적어 주세요.",
     !text.trim() && "내용을 적어 주세요.",
@@ -43,7 +45,8 @@ export function LetterForm({ classes, minDate }: { classes: { id: number; name: 
   }
 
   return (
-    <form className={s.card} onSubmit={(e) => { e.preventDefault(); if (!reasons.length) submit(); }}>
+    <form className={s.card} onSubmit={(e) => { e.preventDefault(); if (reasons.length) setNeed(reasons); else submit(); }}>
+      <NeedDialog items={need} onClose={() => setNeed(null)} title="가정통신문을 아직 보낼 수 없어요" />
       <label className={s.field}>
         <span className={s.label}>제목</span>
         <input className={s.input} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} placeholder="예) 엑스포 과학공원 체험학습 참가 동의서" />
@@ -97,7 +100,7 @@ export function LetterForm({ classes, minDate }: { classes: { id: number; name: 
       </div>
 
       {state?.error && <p className={s.err} role="alert">{state.error}</p>}
-      <button type="submit" className={s.btn} disabled={pending || reasons.length > 0}>{pending ? "보내는 중…" : "가정통신문 보내기"}</button>
+      <button type="submit" className={s.btn} disabled={pending}>{pending ? "보내는 중…" : "가정통신문 보내기"}</button>
       {!pending && reasons.length > 0 && <ul className={`${s.muted} ${s.reasons}`}>{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
     </form>
   );
