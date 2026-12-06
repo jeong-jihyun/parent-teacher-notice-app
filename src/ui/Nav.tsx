@@ -10,6 +10,7 @@ const TABS: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "홈", icon: "home" },
   { href: "/notices", label: "알림장", icon: "book" },
   { href: "/announcements", label: "공지", icon: "megaphone" },
+  { href: "/calendar", label: "일정", icon: "calendar" },
   { href: "/my", label: "마이", icon: "user" },
 ];
 

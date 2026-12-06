@@ -107,3 +107,8 @@ export function repoFor(v: Pick<Viewer, "db" | "orgId" | "userId">) {
 }
 
 export const photoStore = () => new BlobPhotoStore();
+
+/** 일정·식단 등 기관 기능의 권한 범위 */
+export function scopeOf(v: Viewer) {
+  return { orgId: v.orgId, isAdmin: v.ctx.kind === "admin", writable: v.writable, classes: v.classes.map((c) => c.id), userId: v.userId, staff: v.ctx.kind !== "guardian" };
+}

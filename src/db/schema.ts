@@ -244,3 +244,40 @@ export const emailCodes = pgTable(
   },
   (t) => [index("email_codes_email").on(t.email, t.purpose, t.createdAt)],
 );
+
+// ===== 5단계: 일정·식단 =====
+/** 일정: classId가 없으면 기관 전체 일정 */
+export const events = pgTable(
+  "events",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    classId: integer("class_id").references(() => classes.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    startsOn: text("starts_on").notNull(), // YYYY-MM-DD
+    endsOn: text("ends_on").notNull(), // YYYY-MM-DD (하루짜리는 시작과 같음)
+    time: text(), // "10:00" 같은 시각(선택)
+    note: text(),
+    kind: text().$type<"event" | "holiday">().notNull().default("event"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: now(),
+  },
+  (t) => [index("events_org_date").on(t.orgId, t.startsOn)],
+);
+
+/** 식단: 기관·날짜당 한 줄 */
+export const meals = pgTable(
+  "meals",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    day: text().notNull(), // YYYY-MM-DD
+    lunch: text(),
+    snack: text(),
+    allergy: text(), // 알레르기 유발 식품(예: 1.난류 5.대두)
+    photoKey: text("photo_key"),
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: now(),
+  },
+  (t) => [uniqueIndex("meals_org_day").on(t.orgId, t.day)],
+);
