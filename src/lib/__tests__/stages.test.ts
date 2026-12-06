@@ -7,6 +7,6 @@ describe("개발 단계 진행표", () => {
     expect(STAGES.map((s) => s.no)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
   it("진행률을 계산한다", () => {
-    expect(progress([{ no: 1, title: "a", done: true, summary: "" }, { no: 2, title: "b", done: false, summary: "" }])).toEqual({ done: 1, total: 2, percent: 50 });
+    expect(progress([{ no: 1, title: "a", state: "done", summary: "" }, { no: 2, title: "b", state: "review", summary: "" }])).toEqual({ done: 1, total: 2, percent: 50 });
   });
 });

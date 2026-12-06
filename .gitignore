@@ -40,8 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# python (legacy)
-__pycache__/
-.pytest_cache/
+# CLI 개발용 산출물
+notices.json
 *.db
 photos_clean/

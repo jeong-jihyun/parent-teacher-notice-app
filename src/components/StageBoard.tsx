@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CURRENT_STAGE, STAGES, progress } from "@/lib/stages";
+import Link from "next/link";
+import { CURRENT_STAGE, STAGES, STATE_LABEL, progress } from "@/lib/stages";
 import styles from "./StageBoard.module.css";
 import { ViewportBadge } from "./ViewportBadge";
 
@@ -44,9 +45,18 @@ export function StageBoard() {
                   <span>
                     {s.no}. {s.title}
                   </span>
-                  <span className={s.done ? styles.done : styles.todo}>{s.done ? "✓ 완료" : "예정"}</span>
+                  <span className={styles[s.state]}>{STATE_LABEL[s.state]}</span>
                 </button>
-                {isSel && <p className={styles.inlineDetail}>{s.summary}</p>}
+                {isSel && (
+                  <div className={styles.inlineDetail}>
+                    <p>{s.summary}</p>
+                    {s.reviewLink && (
+                      <Link href={s.reviewLink} className={styles.reviewLink}>
+                        검수 화면 열기 →
+                      </Link>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}
@@ -61,8 +71,13 @@ export function StageBoard() {
       <section id="stage-detail" className={styles.detailPane} aria-live="polite" aria-label="단계 상세">
         <p className={styles.caption}>{current.no}단계</p>
         <h2 className={styles.detailTitle}>{current.title}</h2>
-        <span className={current.done ? styles.pillDone : styles.pillTodo}>{current.done ? "✓ 완료" : "예정"}</span>
+        <span className={styles[`pill_${current.state}`]}>{STATE_LABEL[current.state]}</span>
         <p className={styles.detailBody}>{current.summary}</p>
+        {current.reviewLink && (
+          <Link href={current.reviewLink} className={styles.reviewButton}>
+            검수 화면 열기 →
+          </Link>
+        )}
       </section>
     </div>
   );

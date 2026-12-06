@@ -86,6 +86,7 @@
 }
 
 .done,
+.review,
 .todo {
   flex-shrink: 0;
   font-size: 12px;
@@ -95,8 +96,34 @@
   color: var(--color-ink);
 }
 
+.review {
+  color: #9a5b12;
+  font-weight: 600;
+}
+
 .todo {
   color: var(--color-muted);
+}
+
+.reviewLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-blue);
+  font-weight: 600;
+}
+
+.reviewButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  margin-top: 20px;
+  padding: 0 20px;
+  border-radius: 14px;
+  background: var(--color-blue);
+  color: #fff;
+  font-weight: 600;
 }
 
 .inlineDetail {
@@ -167,22 +194,29 @@
   margin: 4px 0 12px;
 }
 
-.pillDone,
-.pillTodo {
+.pill_done,
+.pill_review,
+.pill_todo {
   display: inline-block;
   font-size: 12px;
   border-radius: 999px;
   padding: 4px 10px;
 }
 
-.pillDone {
+.pill_done {
   background: var(--color-mint);
   color: var(--color-ink);
 }
 
-.pillTodo {
+.pill_review {
   background: var(--color-apricot);
   color: #7a4b12;
+  font-weight: 600;
+}
+
+.pill_todo {
+  background: var(--color-canvas);
+  color: var(--color-muted);
 }
 
 .detailBody {
