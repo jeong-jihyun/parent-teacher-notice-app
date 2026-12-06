@@ -6,6 +6,7 @@ import { getDb } from "@/db";
 import type { OrgKind } from "@/db/schema";
 import { applyOrg, getMembership, KIND_LABEL, redeemInvite } from "@/server/orgs";
 import { contextsOf, getUser } from "@/server/viewer";
+import { logout } from "@/app/actions";
 import { flash, run } from "@/server/form";
 import { Logo } from "@/ui/Logo";
 import { OperatorPanel } from "@/features/OperatorPanel";
@@ -46,7 +47,11 @@ async function Body({ searchParams }: { searchParams: PageProps<"/start">["searc
         <Logo />
         {ctxs.length > 0 && <Link className={p.back} href="/">앱으로 가기 →</Link>}
       </div>
-      <h1 className={p.h1}>{u.name}님, 반가워요</h1>
+      <div className={p.head}>
+        <h1 className={p.h1}>{u.name}님, 반가워요</h1>
+        <form action={logout}><button className={`${p.btn} ${p.small} ${p.ghost}`}>로그아웃 · 다른 계정으로</button></form>
+      </div>
+      <p className={p.muted}>로그인한 계정: {u.email ?? "이메일 정보 없음(카카오 로그인은 이메일을 받지 않아요)"}</p>
       {ok && <p className={p.msg}>{ok}</p>}
       {err && <p className={p.err}>{err}</p>}
       {m.isOperator && (
