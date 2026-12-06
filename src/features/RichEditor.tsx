@@ -66,12 +66,13 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
   });
   const [panel, setPanel] = useState<null | "color" | "link">(null);
   const [url, setUrl] = useState("");
-  const c = editor.chain().focus();
+  // 주의: chain().focus()는 만드는 순간 커서를 에디터로 옮긴다. 그러니 버튼을 누를 때만 만든다.
+  const c = () => editor.chain().focus();
 
   function applyLink() {
     const v = url.trim();
-    if (!v) c.extendMarkRange("link").unsetLink().run();
-    else c.extendMarkRange("link").setLink({ href: /^(https?:|mailto:|tel:)/i.test(v) ? v : `https://${v}` }).run();
+    if (!v) c().extendMarkRange("link").unsetLink().run();
+    else c().extendMarkRange("link").setLink({ href: /^(https?:|mailto:|tel:)/i.test(v) ? v : `https://${v}` }).run();
     setPanel(null);
     setUrl("");
   }
@@ -79,19 +80,19 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
   return (
     <div className={s.toolbarWrap}>
       <div className={s.toolbar} role="toolbar" aria-label="글자 꾸미기">
-        <Btn label="굵게" on={st.bold} onClick={() => c.toggleBold().run()}><b>B</b></Btn>
-        <Btn label="기울임" on={st.italic} onClick={() => c.toggleItalic().run()}><i style={{ fontFamily: "serif" }}>I</i></Btn>
-        <Btn label="밑줄" on={st.underline} onClick={() => c.toggleUnderline().run()}><u>U</u></Btn>
-        <Btn label="취소선" on={st.strike} onClick={() => c.toggleStrike().run()}><s>S</s></Btn>
+        <Btn label="굵게" on={st.bold} onClick={() => c().toggleBold().run()}><b>B</b></Btn>
+        <Btn label="기울임" on={st.italic} onClick={() => c().toggleItalic().run()}><i style={{ fontFamily: "serif" }}>I</i></Btn>
+        <Btn label="밑줄" on={st.underline} onClick={() => c().toggleUnderline().run()}><u>U</u></Btn>
+        <Btn label="취소선" on={st.strike} onClick={() => c().toggleStrike().run()}><s>S</s></Btn>
         <span className={s.sep} />
         <Btn label="글자 색·형광펜" on={panel === "color"} onClick={() => setPanel(panel === "color" ? null : "color")}>
           <span className={s.colorA} style={{ borderColor: st.color ?? "var(--navy)" }}>A</span>
         </Btn>
-        <Btn label="소제목" on={st.h2} onClick={() => c.toggleHeading({ level: 2 }).run()}>제목</Btn>
+        <Btn label="소제목" on={st.h2} onClick={() => c().toggleHeading({ level: 2 }).run()}>제목</Btn>
         <span className={s.sep} />
-        <Btn label="글머리 목록" on={st.bullet} onClick={() => c.toggleBulletList().run()}>•≡</Btn>
-        <Btn label="번호 목록" on={st.ordered} onClick={() => c.toggleOrderedList().run()}>1.</Btn>
-        <Btn label="인용" on={st.quote} onClick={() => c.toggleBlockquote().run()}>❝</Btn>
+        <Btn label="글머리 목록" on={st.bullet} onClick={() => c().toggleBulletList().run()}>•≡</Btn>
+        <Btn label="번호 목록" on={st.ordered} onClick={() => c().toggleOrderedList().run()}>1.</Btn>
+        <Btn label="인용" on={st.quote} onClick={() => c().toggleBlockquote().run()}>❝</Btn>
         <Btn
           label="링크"
           on={st.link || panel === "link"}
@@ -116,8 +117,8 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
           }}
         />
         <span className={s.sep} />
-        <Btn label="되돌리기" disabled={!st.undo} onClick={() => c.undo().run()}>↶</Btn>
-        <Btn label="다시 하기" disabled={!st.redo} onClick={() => c.redo().run()}>↷</Btn>
+        <Btn label="되돌리기" disabled={!st.undo} onClick={() => c().undo().run()}>↶</Btn>
+        <Btn label="다시 하기" disabled={!st.redo} onClick={() => c().redo().run()}>↷</Btn>
       </div>
       {panel === "color" && (
         <div className={s.panel}>
@@ -125,14 +126,14 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
           {TEXT_COLORS.map((col) => (
             <button key={col} type="button" className={s.swatch} style={{ background: col }} aria-label={COLOR_NAME[col]} title={COLOR_NAME[col]} aria-pressed={st.color === col}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => (col === TEXT_COLORS[0] ? c.unsetColor().run() : c.setColor(col).run())} />
+              onClick={() => (col === TEXT_COLORS[0] ? c().unsetColor().run() : c().setColor(col).run())} />
           ))}
           <span className={s.panelLabel}>형광펜</span>
           {HIGHLIGHTS.map((col) => (
             <button key={col} type="button" className={s.swatch} style={{ background: col }} aria-label={`형광펜 ${HL_NAME[col]}`} title={`형광펜 ${HL_NAME[col]}`}
-              onMouseDown={(e) => e.preventDefault()} onClick={() => c.toggleHighlight({ color: col }).run()} />
+              onMouseDown={(e) => e.preventDefault()} onClick={() => c().toggleHighlight({ color: col }).run()} />
           ))}
-          <button type="button" className={s.clear} onMouseDown={(e) => e.preventDefault()} onClick={() => c.unsetHighlight().unsetColor().run()}>지우기</button>
+          <button type="button" className={s.clear} onMouseDown={(e) => e.preventDefault()} onClick={() => c().unsetHighlight().unsetColor().run()}>지우기</button>
         </div>
       )}
       {panel === "link" && (
@@ -159,13 +160,18 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
 }
 
 export function RichEditor({ placeholder, initialHtml, onChange, onImages, maxChars, length }: Props) {
+  // 화면이 다시 그려질 때마다 에디터가 새로 만들어지면(제목 칸에서 글자를 칠 때마다) 커서를 빼앗긴다.
+  // 그래서 설정은 처음 한 번만 만들고, 바뀌는 함수는 ref로 넘긴다.
   const imagesRef = useRef(onImages);
-  const editor = useEditor({
+  const changeRef = useRef(onChange);
+  const editorRef = useRef<Editor | null>(null);
+  const [options] = useState(() => ({
     immediatelyRender: false,
     content: initialHtml ?? "",
-    onCreate: ({ editor: e }) => {
-      if (initialHtml) onChange(e.getHTML(), e.getText({ blockSeparator: "\n" }));
+    onCreate: ({ editor: e }: { editor: Editor }) => {
+      if (initialHtml) changeRef.current(e.getHTML(), e.getText({ blockSeparator: "\n" }));
     },
+    onUpdate: ({ editor: e }: { editor: Editor }) => changeRef.current(e.getHTML(), e.getText({ blockSeparator: "\n" })),
     extensions: [
       StarterKit.configure({ heading: { levels: [2] }, code: false, codeBlock: false, link: { openOnClick: false, autolink: true, defaultProtocol: "https" } }),
       TextStyle,
@@ -176,15 +182,15 @@ export function RichEditor({ placeholder, initialHtml, onChange, onImages, maxCh
     ],
     editorProps: {
       // 사진 붙여넣기·끌어다 놓기 → 첨부 목록에 넣고 본문에 표시
-      handlePaste: (_view, event) => {
+      handlePaste: (_view: unknown, event: ClipboardEvent) => {
         const files = imageFiles(event.clipboardData?.files);
         if (!files.length) return false;
         event.preventDefault();
         void imagesRef.current(files).then((a) => editorRef.current && insertImages(editorRef.current, a));
         return true;
       },
-      handleDrop: (_view, event) => {
-        const files = imageFiles((event as DragEvent).dataTransfer?.files);
+      handleDrop: (_view: unknown, event: DragEvent) => {
+        const files = imageFiles(event.dataTransfer?.files);
         if (!files.length) return false;
         event.preventDefault();
         void imagesRef.current(files).then((a) => editorRef.current && insertImages(editorRef.current, a));
@@ -192,13 +198,13 @@ export function RichEditor({ placeholder, initialHtml, onChange, onImages, maxCh
       },
       attributes: { class: s.content, "aria-label": "내용", "aria-multiline": "true", role: "textbox" },
     },
-    onUpdate: ({ editor: e }) => onChange(e.getHTML(), e.getText({ blockSeparator: "\n" })),
-  });
-  const editorRef = useRef<Editor | null>(null);
+  }));
+  const editor = useEditor(options, []);
   useEffect(() => {
     imagesRef.current = onImages;
+    changeRef.current = onChange;
     editorRef.current = editor;
-  }, [onImages, editor]);
+  }, [onImages, onChange, editor]);
 
   return (
     <div className={s.box} data-over={length > maxChars || undefined}>
