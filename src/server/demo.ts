@@ -41,6 +41,7 @@ export async function makeDemoAccounts(db: Db, operatorId: string) {
     [org] = await db.select().from(t.orgs).where(eq(t.orgs.name, DEMO_ORG));
   }
   if (!org.slug) await db.update(t.orgs).set({ slug: DEMO_SLUG }).where(eq(t.orgs.id, org.id));
+  await db.update(t.orgs).set({ features: { medication: true, pickup: true, attendance: true } }).where(eq(t.orgs.id, org.id));
   const ids: string[] = [];
   for (const [i, u] of ROLES.entries()) ids.push(await upsertUser(db, u, pws[i]));
   await o.claimEmailInvites(db, ids[0], ROLES[0].email);

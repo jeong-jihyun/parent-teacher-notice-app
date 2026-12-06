@@ -15,7 +15,7 @@ async function Buttons({ searchParams }: { searchParams: PageProps<"/login">["se
 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
-    <main className={s.wrap}>
+    <div className={s.wrap}>
       <section className={s.card}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className={s.hero} src="/illust/teacher.png" alt="" />
@@ -27,6 +27,6 @@ export default function LoginPage(props: PageProps<"/login">) {
         </Suspense>
         <p className={s.note}>처음 로그인하면 초대 코드를 넣거나 기관 등록을 신청하게 돼요.</p>
       </section>
-    </main>
+    </div>
   );
 }

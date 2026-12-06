@@ -12,7 +12,7 @@ export function getDb(): Db {
   if (!g.__db) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL이 없습니다");
-    if (url.startsWith("pglite:")) {
+    if (url.startsWith("pglite:") && !process.env.VERCEL) {
       // 로컬 시험용(내 컴퓨터 안 DB). 운영에서는 쓰지 않는다.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { PGlite } = require("@electric-sql/pglite") as typeof import("@electric-sql/pglite");

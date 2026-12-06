@@ -189,6 +189,8 @@ export const notices = pgTable(
     bodyHtml: text("body_html"),
     items: text(),
     important: boolean().notNull().default(false),
+    /** 공지: 비회원(기관 전용 입구)에게도 보이기 */
+    isPublic: boolean("is_public").notNull().default(false),
     author: text(),
     authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
     photos: jsonb().$type<{ key: string; format: "jpeg" | "png"; width: number; height: number; bytes: number }[]>().notNull().default(sql`'[]'::jsonb`),
@@ -388,4 +390,65 @@ export const media = pgTable(
     createdAt: now(),
   },
   (t) => [index("media_class").on(t.classId, t.createdAt)],
+);
+
+// ===== 6단계: 투약의뢰서·귀가동의서·출석부 =====
+export type MedicationData = { medicine: string; symptom: string; dose: string; times: string; storage: "실온" | "냉장"; note: string };
+export type PickupData = { method: "보호자" | "차량" | "기타"; pickupName: string; relation: string; phone: string; time: string; note: string };
+
+/** 보호자가 쓰고(서명) 선생님이 확인하는 하루짜리 서류 */
+export const careForms = pgTable(
+  "care_forms",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    classId: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+    childId: integer("child_id").notNull().references(() => children.id, { onDelete: "cascade" }),
+    kind: text().$type<"medication" | "pickup">().notNull(),
+    day: text().notNull(), // YYYY-MM-DD
+    data: jsonb().$type<MedicationData | PickupData>().notNull(),
+    signatureKey: text("signature_key"),
+    signedName: text("signed_name"),
+    submittedBy: text("submitted_by").notNull().references(() => users.id),
+    submittedAt: timestamp("submitted_at", { withTimezone: true, mode: "string" }).notNull(),
+    doneBy: text("done_by").references(() => users.id, { onDelete: "set null" }),
+    doneName: text("done_name"),
+    doneAt: timestamp("done_at", { withTimezone: true, mode: "string" }),
+    doneNote: text("done_note"),
+  },
+  (t) => [index("care_forms_day").on(t.orgId, t.kind, t.day), index("care_forms_child").on(t.childId, t.kind)],
+);
+
+export type AttendStatus = "present" | "absent" | "late" | "early";
+export const attendance = pgTable(
+  "attendance",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    classId: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+    childId: integer("child_id").notNull().references(() => children.id, { onDelete: "cascade" }),
+    day: text().notNull(),
+    status: text().$type<AttendStatus>().notNull(),
+    note: text(),
+    checkedBy: text("checked_by").references(() => users.id, { onDelete: "set null" }),
+    checkedAt: timestamp("checked_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (t) => [uniqueIndex("attendance_one").on(t.childId, t.day), index("attendance_class_day").on(t.classId, t.day)],
+);
+
+/** 보호자가 미리 보내는 결석·지각·조퇴 알림 */
+export const absenceNotices = pgTable(
+  "absence_notices",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    classId: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+    childId: integer("child_id").notNull().references(() => children.id, { onDelete: "cascade" }),
+    day: text().notNull(),
+    kind: text().$type<"absent" | "late" | "early">().notNull(),
+    reason: text().notNull(),
+    submittedBy: text("submitted_by").notNull().references(() => users.id),
+    submittedAt: timestamp("submitted_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (t) => [uniqueIndex("absence_one").on(t.childId, t.day)],
 );

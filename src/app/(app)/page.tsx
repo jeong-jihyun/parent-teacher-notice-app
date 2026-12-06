@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { KidFace, Sun } from "@/features/Illust";
 import { StaffAvatar } from "@/features/Avatar";
-import { requireViewer, scopeOf } from "@/server/viewer";
+import { getUser, requireViewer, scopeOf } from "@/server/viewer";
+import { redirect } from "next/navigation";
 import { eventsBetween } from "@/server/calendar";
 import { todayKst } from "@/server/orgs";
 import { isClosed, listLetters } from "@/server/letters";
@@ -74,6 +75,7 @@ function HomeFrame(props: { bell: ReactNode; who: string; select: ReactNode; ban
 }
 
 async function Home() {
+  if (!(await getUser())) redirect("/welcome"); // 비회원 홈은 소개 화면
   const role = await getRole();
   const items = await listNotices(role);
   const recent = items.filter((n) => n.kind === "notice").slice(0, 3);
@@ -97,8 +99,21 @@ async function Home() {
   const until = new Date(Date.parse(`${today}T00:00:00Z`) + 60 * 86400000).toISOString().slice(0, 10);
   const major = (await eventsBetween(v.db, scopeOf(v), today, until)).find((e) => e.kind === "major" && e.endsOn >= today);
   const dday = major ? Math.round((Date.parse(`${major.startsOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000) : 0;
+  const feats = (await v.db.select({ f: t.orgs.features }).from(t.orgs).where(eq(t.orgs.id, v.orgId)))[0]?.f;
+  const careLinks = [
+    feats?.attendance && { href: "/attendance", icon: "✅", text: v.child ? "결석·지각·조퇴 알리기" : "출석부 쓰기" },
+    feats?.medication && { href: "/medication", icon: "💊", text: v.child ? "투약의뢰서 쓰기" : "오늘 투약의뢰서 확인" },
+    feats?.pickup && { href: "/pickup", icon: "🏠", text: v.child ? "귀가동의서 쓰기" : "오늘 귀가동의서 확인" },
+  ].filter(Boolean) as { href: string; icon: string; text: string }[];
   const letters = (
     <>
+    {careLinks.map((l) => (
+      <Link key={l.href} href={l.href} className={s.tip}>
+        <span className={s.tipIcon} aria-hidden="true">{l.icon}</span>
+        <span>{l.text}</span>
+        <Icon name="chevron" size={18} />
+      </Link>
+    ))}
     {major && (
       <Link href={`/calendar?d=${major.startsOn < today ? today : major.startsOn}`} className={s.tip} style={{ background: "#fff4d9" }}>
         <span className={s.tipIcon} aria-hidden="true">★</span>

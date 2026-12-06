@@ -18,7 +18,11 @@ export async function passwordLogin(formData: FormData) {
   try {
     await signIn("password", { email: String(formData.get("email") ?? ""), password: String(formData.get("password") ?? ""), redirectTo: safeNext(formData.get("next")) });
   } catch (e) {
-    if (e instanceof AuthError) fail("/login", "메일 주소나 비밀번호가 맞지 않아요. 5번 틀리면 10분 동안 잠겨요.");
+    if (e instanceof AuthError) {
+      // 전용 입구(/haessal/enter)에서 왔으면 그 입구 로그인 화면으로 돌아간다
+      const m = safeNext(formData.get("next")).match(/^\/([a-z][a-z0-9-]{2,29})\/enter$/);
+      fail(m ? `/${m[1]}/login` : "/login", "메일 주소나 비밀번호가 맞지 않아요. 5번 틀리면 10분 동안 잠겨요.");
+    }
     throw e;
   }
 }

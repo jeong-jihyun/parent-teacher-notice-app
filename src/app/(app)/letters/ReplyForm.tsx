@@ -2,79 +2,11 @@
 
 /** 보호자 회신: 답하기 + 손가락 서명 */
 import { NeedDialog } from "@/features/NeedDialog";
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import type { LetterAnswer, LetterQuestion } from "@/db/schema";
 import { replyAction, type FormState } from "./actions";
+import { SignaturePad } from "@/features/SignaturePad";
 import s from "./letters.module.css";
-
-function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef(false);
-  const dirty = useRef(false);
-  useEffect(() => {
-    const c = ref.current!;
-    const ratio = window.devicePixelRatio || 1;
-    c.width = c.clientWidth * ratio;
-    c.height = c.clientHeight * ratio;
-    const g = c.getContext("2d")!;
-    g.scale(ratio, ratio);
-    g.lineWidth = 2.6;
-    g.lineCap = "round";
-    g.lineJoin = "round";
-    g.strokeStyle = "#1e3352";
-  }, []);
-  const pos = (e: React.PointerEvent) => {
-    const r = ref.current!.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top] as const;
-  };
-  return (
-    <div className={s.sigBox}>
-      <canvas
-        ref={ref}
-        className={s.sigPad}
-        aria-label="서명 칸: 손가락으로 서명해 주세요"
-        role="img"
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          drawing.current = true;
-          const g = ref.current!.getContext("2d")!;
-          const [x, y] = pos(e);
-          g.beginPath();
-          g.moveTo(x, y);
-          g.lineTo(x + 0.1, y + 0.1);
-          g.stroke();
-        }}
-        onPointerMove={(e) => {
-          if (!drawing.current) return;
-          const g = ref.current!.getContext("2d")!;
-          const [x, y] = pos(e);
-          g.lineTo(x, y);
-          g.stroke();
-          dirty.current = true;
-        }}
-        onPointerUp={() => {
-          drawing.current = false;
-          if (dirty.current) onChange(ref.current!.toDataURL("image/png"));
-        }}
-      />
-      <div className={s.sigTools}>
-        <span className={s.muted}>위 칸에 손가락으로 서명해 주세요</span>
-        <button
-          type="button"
-          className={`${s.btn} ${s.ghost} ${s.small}`}
-          onClick={() => {
-            const c = ref.current!;
-            c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
-            dirty.current = false;
-            onChange(null);
-          }}
-        >
-          지우고 다시
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export function ReplyForm({
   letterId, childId, questions, needSignature, initial, guardianTitle,

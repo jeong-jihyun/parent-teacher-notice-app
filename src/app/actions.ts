@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { deleteNotice, editNotice, NoticeError, openByToken, publish } from "@/engine";
+import { eq } from "drizzle-orm";
+import * as t from "@/db/schema";
 import { signOut } from "@/auth";
 import { CTX_COOKIE, requireViewer, repoFor, photoStore } from "@/server/viewer";
 import { RuleError, setConsent } from "@/server/orgs";
@@ -83,6 +85,7 @@ export async function publishNotice(_prev: PublishState, formData: FormData): Pr
       sender: null, // 실제 발송 없음
     });
     noticeId = r.noticeId;
+    if (formData.get("kind") === "announcement" && formData.get("isPublic") === "1") await v.db.update(t.notices).set({ isPublic: true }).where(eq(t.notices.id, noticeId));
     if (attached.length) await setNoticeFiles(v.db, v.orgId, noticeId, attached);
   } catch (e) {
     if (e instanceof NoticeError) {
@@ -154,6 +157,7 @@ export async function editNoticeAction(_prev: PublishState, formData: FormData):
       kidsInPhotos: formData.getAll("kids").map(String),
     });
     await setNoticeFiles(v.db, v.orgId, noticeId, [...before.filter((f) => keepFiles.has(f.key)), ...added]);
+    await v.db.update(t.notices).set({ isPublic: n.kind === "announcement" && formData.get("isPublic") === "1" }).where(eq(t.notices.id, noticeId));
     await removeBlobs(before.filter((f) => !keepFiles.has(f.key)).map((f) => f.key));
   } catch (e) {
     if (e instanceof NoticeError) return { error: e.message, blocked: (e.details?.blockedChildren as string[] | undefined) ?? undefined };

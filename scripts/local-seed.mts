@@ -32,7 +32,7 @@ async function user(id: string, name: string, email: string, op = false) {
 await user("u-op", "시험 최고관리자", "operator@dajeong.test", true);
 const org = await o.createOrgDirect(db, "u-op", "체험어린이집", "daycare", "admin@dajeong.test");
 const orgId = typeof org === "number" ? org : (await db.select().from(t.orgs).where(eq(t.orgs.name, "체험어린이집")))[0].id;
-await db.update(t.orgs).set({ slug: "demo-kids" }).where(eq(t.orgs.id, orgId));
+await db.update(t.orgs).set({ slug: "demo-kids", features: { medication: true, pickup: true, attendance: true } }).where(eq(t.orgs.id, orgId));
 await user("u-admin", "시험 원장", "admin@dajeong.test");
 const sun = await o.createClass(db, "u-admin", orgId, "햇살반");
 const moon = await o.createClass(db, "u-admin", orgId, "달님반");

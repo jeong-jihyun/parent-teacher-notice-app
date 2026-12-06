@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import {
   addChild, addChildrenBulk, addCoAdmin, adminOverview, createClass, createInvite, KIND_LABEL,
-  registerGuardianByEmail, registerTeacherByEmail, rehireTeacher, resignTeacher, todayKst,
+  registerGuardianByEmail, registerTeacherByEmail, renameOrg, rehireTeacher, resignTeacher, todayKst,
   setConsent, setFeatures, setTeacherClass, transferOwner,
 } from "@/server/orgs";
 import { requireViewer } from "@/server/viewer";
@@ -49,6 +49,7 @@ async function act(formData: FormData) {
       case "resign": await resignTeacher(db, v.userId, org, str("teacher"), str("leftOn")); msg = "퇴사 처리했어요. 담당 반과 앱 접근이 해제됐고, 쓴 알림장은 남아 있어요."; break;
       case "rehire": await rehireTeacher(db, v.userId, org, str("teacher"), str("joinedOn")); msg = "재입사 처리했어요. 담당 반을 다시 체크해 주세요."; break;
       case "assign": await setTeacherClass(db, v.userId, org, str("teacher"), num("classId"), str("on") === "1"); msg = "반 배정을 바꿨어요"; break;
+      case "rename": msg = `기관 이름을 ‘${await renameOrg(db, v.userId, org, str("name"))}’(으)로 바꿨어요`; break;
       case "child": await addChild(db, v.userId, org, num("classId"), str("name"), str("title") || "보호자", str("ok") === "1"); msg = "아이를 명단에 넣었어요"; break;
       case "bulk": msg = `${await addChildrenBulk(db, v.userId, org, num("classId"), str("text"))}명을 명단에 넣었어요`; break;
       case "consent": await setConsent(db, v.userId, num("childId"), str("ok") === "1", str("note") || "서면 동의서 근거"); msg = "사진 동의를 바꿨어요(기록 남김)"; break;
@@ -94,6 +95,12 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
         <span className={p.muted}>{o.org.name} · {KIND_LABEL[o.org.kind]} · {v.isOperator ? "최고관리자" : o.me.isOwner ? "대표 관리자" : "관리자"}</span>
         {v.isOperator && <Link className={p.back} href="/operator">← 최고관리자 화면</Link>}
       </p>
+      <Op op="rename">
+        <span className={p.row}>
+          <input className={`${p.input} ${p.small}`} style={{ height: 38, flex: "1 1 180px" }} name="name" defaultValue={o.org.name} maxLength={40} required aria-label="기관 이름" />
+          <button className={`${p.btn} ${p.small} ${p.ghost}`}>기관 이름 바꾸기</button>
+        </span>
+      </Op>
       <p className={p.msg} style={{ background: "#eef8f8" }}>
         🔗 우리 기관 전용 입구:{" "}
         {o.org.slug ? <b style={{ userSelect: "all" }}>{`${host}/${o.org.slug}`}</b> : <span className={p.muted}>아직 없어요(최고관리자에게 주소를 정해 달라고 하세요)</span>}
@@ -267,7 +274,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
             <label className={p.toggle}><input type="checkbox" name="attendance" defaultChecked={f.attendance} /> 출석부</label>
             <button className={`${p.btn} ${p.ghost}`}>저장</button>
           </form>
-          <p className={p.muted}>세 메뉴는 6단계에서 열립니다. 지금 설정해 두면 그대로 적용돼요.</p>
+          <p className={p.muted}>켜면 홈에 메뉴가 생겨요. 보호자는 앱에서 쓰고(서명), 선생님은 그날 목록에서 확인해요.</p>
         </section>
 
         <section className={p.card}>

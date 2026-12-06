@@ -498,3 +498,12 @@ export async function setJoinedOn(db: Db, by: string, orgId: number, teacherId: 
   const day = cleanDate(joinedOn, "입사일");
   await db.update(t.orgTeachers).set({ joinedOn: day }).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, teacherId)));
 }
+
+/** 기관 이름 바꾸기: 최고관리자 또는 그 기관 관리자 */
+export async function renameOrg(db: Db, by: string, orgId: number, name: string) {
+  await assertAdmin(db, by, orgId);
+  const n = name.trim();
+  if (n.length < 2 || n.length > 40) throw new RuleError("기관 이름은 2~40자로 적어 주세요");
+  await db.update(t.orgs).set({ name: n }).where(eq(t.orgs.id, orgId));
+  return n;
+}

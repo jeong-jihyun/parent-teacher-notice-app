@@ -125,3 +125,9 @@ export function mediaScopeOf(v: Viewer) {
   const role = v.ctx.kind === "guardian" ? ("guardian" as const) : v.ctx.kind === "admin" ? ("admin" as const) : ("teacher" as const);
   return { orgId: v.orgId, userId: v.userId, role, writable: v.writable, classes: v.classes.map((c) => c.id) };
 }
+
+/** 투약·귀가·출석 권한 범위 */
+export function careScopeOf(v: Viewer) {
+  const role = v.ctx.kind === "guardian" ? ("guardian" as const) : v.ctx.kind === "admin" ? ("admin" as const) : ("teacher" as const);
+  return { orgId: v.orgId, userId: v.userId, role, writable: v.writable, childId: v.child?.id ?? null, staffName: role === "admin" ? `${v.orgName} 관리자` : `${v.teacherName} 선생님` };
+}

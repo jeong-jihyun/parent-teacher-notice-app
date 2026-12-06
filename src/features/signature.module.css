@@ -1,0 +1,5 @@
+.sigBox { display: grid; gap: 8px; }
+.sigPad { width: 100%; height: 180px; border: 2px dashed #9fc7cf; border-radius: 16px; background: #fff; touch-action: none; cursor: crosshair; }
+.sigTools { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.muted { color: var(--muted); font-size: 13px; }
+.clear { height: 36px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--navy); font: 700 13px var(--font); cursor: pointer; }

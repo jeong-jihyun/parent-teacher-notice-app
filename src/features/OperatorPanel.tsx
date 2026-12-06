@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import type { OrgKind } from "@/db/schema";
-import { createOrgDirect, decideOrg, KIND_LABEL, listOrgsForOperator } from "@/server/orgs";
+import { createOrgDirect, decideOrg, KIND_LABEL, listOrgsForOperator, renameOrg } from "@/server/orgs";
 import { CTX_COOKIE, getUser } from "@/server/viewer";
 import { GB, grantMedia, grantsOverview, MAX_GRANTS, revokeMedia } from "@/server/media";
 import { r2Check } from "@/server/r2";
@@ -48,9 +48,11 @@ async function saveSlug(formData: FormData) {
   const u = await getUser();
   if (!u) redirect("/login");
   await run(back(formData), async () => {
-    const slug = await setOrgSlug(getDb(), u.id, Number(formData.get("orgId")), String(formData.get("slug") ?? ""));
+    const orgId = Number(formData.get("orgId"));
+    const name = await renameOrg(getDb(), u.id, orgId, String(formData.get("name") ?? ""));
+    const slug = await setOrgSlug(getDb(), u.id, orgId, String(formData.get("slug") ?? ""));
     revalidatePath("/", "layout");
-    return slug ? `전용 입구 주소를 /${slug} 로 정했어요.` : "전용 입구 주소를 지웠어요.";
+    return `${name} 정보를 저장했어요.${slug ? ` 전용 입구: /${slug}` : ""}`;
   });
 }
 
@@ -196,9 +198,10 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
               <form action={saveSlug} className={p.row} style={{ flexBasis: "100%" }}>
                 <input type="hidden" name="orgId" value={o.id} />
                 <input type="hidden" name="back" value={backTo} />
+                <input className={`${p.input} ${p.small}`} style={{ height: 36, flex: "1 1 140px", minWidth: 0 }} name="name" defaultValue={o.name} maxLength={40} required aria-label={`${o.name} 이름`} />
                 <span className={p.muted}>/</span>
-                <input className={`${p.input} ${p.small}`} style={{ height: 36, flex: 1, minWidth: 0 }} name="slug" defaultValue={o.slug ?? ""} placeholder="주소 이름 (영어: haessal)" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label={`${o.name} 전용 입구 주소`} />
-                <button className={`${p.btn} ${p.small} ${p.ghost}`}>주소 저장</button>
+                <input className={`${p.input} ${p.small}`} style={{ height: 36, flex: "1 1 120px", minWidth: 0 }} name="slug" defaultValue={o.slug ?? ""} placeholder="주소 이름 (영어: haessal)" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label={`${o.name} 전용 입구 주소`} />
+                <button className={`${p.btn} ${p.small} ${p.ghost}`}>이름·주소 저장</button>
               </form>
             </li>
           ))}

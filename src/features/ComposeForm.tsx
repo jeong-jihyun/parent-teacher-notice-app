@@ -23,6 +23,7 @@ export type EditInit = {
   html: string;
   items: string | null;
   important: boolean;
+  isPublic?: boolean;
   photos: { key: string; url: string }[];
   files: { key: string; name: string; size: number }[];
 };
@@ -61,6 +62,7 @@ export function ComposeForm({
   const [bodyHtml, setBodyHtml] = useState(edit?.html ?? "");
   const [items, setItems] = useState(edit?.items ?? "");
   const [important, setImportant] = useState(edit?.important ?? false);
+  const [isPublic, setIsPublic] = useState(edit?.isPublic ?? false);
   const [photos, setPhotos] = useState<Photo[]>(() => (edit?.photos ?? []).map((p) => ({ id: `k:${p.key}`, key: p.key, url: p.url })));
   const [picked, setPicked] = useState<string[]>([]);
   const [attach, setAttach] = useState<AttachItem[]>(() => (edit?.files ?? []).map((f) => ({ id: `k:${f.key}`, key: f.key, name: f.name, size: f.size, existing: true, progress: 100 })));
@@ -141,6 +143,7 @@ export function ComposeForm({
     }
     fd.set("items", items);
     if (important) fd.set("important", "1");
+    if (isPublic && kind === "announcement") fd.set("isPublic", "1");
     newPhotos.forEach((p) => fd.append("photos", p.file!));
     if (newPhotos.length) picked.forEach((k) => fd.append("kids", k));
     setConfirming(false);
@@ -200,6 +203,12 @@ export function ComposeForm({
         <span className={s.must}>필독</span>
         꼭 읽어야 하는 알림장으로 표시
       </label>
+      {kind === "announcement" && (
+        <label className={s.check}>
+          <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+          🌐 외부 공개: 로그인하지 않은 분도 기관 전용 입구에서 이 공지를 볼 수 있어요(사진은 보이지 않아요)
+        </label>
+      )}
 
       <div className={s.field}>
         <span className={s.label}>
