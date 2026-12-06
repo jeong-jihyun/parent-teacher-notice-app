@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { KidFace, Sun, TeacherFace } from "@/features/Illust";
-import { DEMO_CHILD, DEMO_CLASS, DEMO_TEACHER, demo, me } from "@/lib/demo";
+import { requireViewer } from "@/server/viewer";
 import { givenName, greeting, relTime } from "@/lib/format";
 import { getRole } from "@/lib/role";
 import { listNotices, type ListItem } from "@/lib/views";
@@ -71,13 +71,14 @@ async function Home() {
   const announcements = items.filter((n) => n.kind === "announcement");
   const now = new Date();
 
+  const v = await requireViewer();
   if (role === "teacher") {
-    const { repo, cls } = await demo();
-    const count = (await repo.activeGuardians(cls.id)).length;
+    const mine = v.classes.filter((c) => v.writable.includes(c.id));
+    const scope = mine.length === 1 ? mine[0].name : mine.length ? `담당 ${mine.length}개 반` : v.orgName;
     const latest = recent[0];
     return (
       <HomeFrame
-        who={`${DEMO_TEACHER} 선생님`}
+        who={v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${v.teacherName} 선생님`}
         bell={
           <Link href={latest ? `/notices/${latest.id}/reads` : "/notices"} className={s.bell} aria-label="읽음 확인">
             <Icon name="bell" size={26} />
@@ -87,19 +88,19 @@ async function Home() {
           <div className={s.childSelect}>
             <TeacherFace />
             <span>
-              {DEMO_CLASS} · 보호자 {count}명
+              {scope}
             </span>
             <span />
           </div>
         }
         banner={
-          <Link href="/notices/new" className={s.banner}>
+          <Link href={v.ctx.kind === "admin" && !mine.length ? "/admin" : "/notices/new"} className={s.banner}>
             <span className={s.bannerIcon}>
               <Icon name="pencil" size={26} />
             </span>
             <span className={s.bannerText}>
               <span className={s.bannerSmall}>오늘의 알림장</span>
-              <span className={s.bannerBig}>알림장 쓰기</span>
+              <span className={s.bannerBig}>{v.classes.length ? "알림장 쓰기" : "반부터 만들어 주세요"}</span>
             </span>
             <Icon name="chevron" />
           </Link>
@@ -119,11 +120,11 @@ async function Home() {
     );
   }
 
-  const mine = await me();
+  const child = v.child!;
   const unread = items.filter((n) => n.unread).length;
   return (
     <HomeFrame
-      who={`${givenName(DEMO_CHILD)} ${mine.name}`}
+      who={`${givenName(child.name)} ${child.guardianTitle}`}
       bell={
         <Link href="/notices" className={s.bell} aria-label={`읽지 않은 소식 ${unread}건`}>
           <Icon name="bell" size={26} />
@@ -134,7 +135,7 @@ async function Home() {
         <div className={s.childSelect}>
           <KidFace />
           <span>
-            {DEMO_CLASS} · {DEMO_CHILD}
+            {v.classes[0].name} · {child.name}
           </span>
           <Icon name="down" />
         </div>

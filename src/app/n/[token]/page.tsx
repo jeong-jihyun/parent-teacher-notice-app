@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import s from "@/app/(app)/screens.module.css";
 import { NoticeError, openByToken } from "@/engine";
 import { TeacherFace } from "@/features/Illust";
-import { demo } from "@/lib/demo";
+import { getDb } from "@/db";
+import { DrizzleRepo, orgIdForToken } from "@/server/drizzle-repo";
+import { connection } from "next/server";
 import { fullDate, longDate, stamp } from "@/lib/format";
 import { photoUrl } from "@/lib/views";
 import { Icon, Logo } from "@/ui";
@@ -13,7 +15,11 @@ export const metadata: Metadata = { title: "다정한 알림장", robots: { inde
 /** 보호자 개인 링크: 열면 그 보호자에게 온 알림장만 보여 주고, 처음 연 시각을 '확인'으로 남긴다. */
 async function Opened({ params }: { params: PageProps<"/n/[token]">["params"] }) {
   const { token } = await params;
-  const { repo } = await demo();
+  await connection();
+  const db = getDb();
+  const orgId = /^[A-Za-z0-9_-]{16}$/.test(token) ? await orgIdForToken(db, token) : null;
+  if (!orgId) return <InvalidLink />;
+  const repo = new DrizzleRepo(db, orgId);
   let n: Awaited<ReturnType<typeof openByToken>> | null = null;
   try {
     n = await openByToken(repo, token);
@@ -32,12 +38,12 @@ async function Opened({ params }: { params: PageProps<"/n/[token]">["params"] })
         </p>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {first && <img className={s.photoMain} src={photoUrl(first.key)} alt={`${n.title} 사진 1`} />}
+      {first && <img className={s.photoMain} src={`${photoUrl(first.key)}?t=${token}`} alt={`${n.title} 사진 1`} />}
       {rest.length > 0 && (
         <div className={s.photoRow}>
           {rest.map((p, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={p.key} src={photoUrl(p.key)} alt={`${n.title} 사진 ${i + 2}`} />
+            <img key={p.key} src={`${photoUrl(p.key)}?t=${token}`} alt={`${n.title} 사진 ${i + 2}`} />
           ))}
         </div>
       )}

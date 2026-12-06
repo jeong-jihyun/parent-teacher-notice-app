@@ -4,36 +4,60 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { NoticeError, openByToken, publish } from "@/engine";
-import { demo, DEMO_CLASS, DEMO_TEACHER, me } from "@/lib/demo";
-import { getRole } from "@/lib/role";
+import { signOut } from "@/auth";
+import { CTX_COOKIE, requireViewer, repoFor, photoStore } from "@/server/viewer";
+import { RuleError, setConsent } from "@/server/orgs";
 
-export async function setRole(formData: FormData) {
-  const role = formData.get("role") === "teacher" ? "teacher" : "parent";
-  (await cookies()).set("demo_role", role, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 30 });
+/** 역할 전환(관리자·선생님·보호자) — 내가 가진 역할 중에서만 고를 수 있다. */
+export async function switchContext(formData: FormData) {
+  const v = await requireViewer();
+  const want = String(formData.get("ctx") ?? "");
+  if (v.contexts.some((c) => `${c.kind}:${c.id}` === want)) {
+    (await cookies()).set(CTX_COOKIE, want, { path: "/", sameSite: "lax", httpOnly: true, secure: true, maxAge: 60 * 60 * 24 * 180 });
+  }
   revalidatePath("/", "layout");
+  redirect("/");
+}
+
+export async function logout() {
+  (await cookies()).delete(CTX_COOKIE);
+  await signOut({ redirectTo: "/login" });
 }
 
 /** 보호자 '확인했어요' — 처음 누른 시각만 기록(엔진 규칙). */
 export async function markRead(formData: FormData) {
   const noticeId = Number(formData.get("noticeId"));
-  const { repo } = await demo();
-  const mine = await me();
-  const d = (await repo.deliveriesForNotice(noticeId)).find((x) => x.guardianId === mine.id);
+  const v = await requireViewer();
+  if (!v.child) return;
+  const repo = repoFor(v);
+  const d = (await repo.deliveriesForNotice(noticeId)).find((x) => x.guardianId === v.child!.id);
   if (d) await openByToken(repo, d.token);
+  revalidatePath("/", "layout");
+}
+
+/** 보호자 본인이 사진 공개 동의를 바꾼다(변경 기록이 남는다). */
+export async function changeMyConsent(formData: FormData) {
+  const v = await requireViewer();
+  if (!v.child) return;
+  await setConsent(v.db, v.userId, v.child.id, formData.get("ok") === "1");
   revalidatePath("/", "layout");
 }
 
 export type PublishState = { error?: string; blocked?: string[] } | null;
 
 export async function publishNotice(_prev: PublishState, formData: FormData): Promise<PublishState> {
-  if ((await getRole()) !== "teacher") return { error: "선생님만 알림장을 쓸 수 있어요." };
+  const v = await requireViewer();
+  const classId = Number(formData.get("classId"));
+  const cls = v.classes.find((c) => c.id === classId);
+  if (!cls || !v.writable.includes(classId)) return { error: "이 반에는 알림장을 쓸 수 없어요." };
   const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 3);
-  const { repo, photos } = await demo();
+  const author = v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${cls.name} ${v.teacherName} 선생님`;
   let noticeId: number;
   try {
-    const r = await publish(repo, photos, {
-      className: DEMO_CLASS,
-      author: `${DEMO_CLASS} 담임 ${DEMO_TEACHER} 선생님`,
+    const r = await publish(repoFor(v), photoStore(), {
+      className: cls.name,
+      kind: formData.get("kind") === "announcement" ? "announcement" : "notice",
+      author,
       title: String(formData.get("title") ?? ""),
       body: String(formData.get("body") ?? ""),
       items: String(formData.get("items") ?? ""),
@@ -45,8 +69,10 @@ export async function publishNotice(_prev: PublishState, formData: FormData): Pr
     noticeId = r.noticeId;
   } catch (e) {
     if (e instanceof NoticeError) {
-      return { error: e.message, blocked: (e.details?.blockedChildren as string[] | undefined) ?? undefined };
+      const msg = e.message.includes("등록된 보호자가 없습니다") ? "이 반에 등록된 아이가 없어요. 관리자 화면에서 명단을 먼저 넣어 주세요." : e.message;
+      return { error: msg, blocked: (e.details?.blockedChildren as string[] | undefined) ?? undefined };
     }
+    if (e instanceof RuleError) return { error: e.message };
     throw e;
   }
   revalidatePath("/", "layout");

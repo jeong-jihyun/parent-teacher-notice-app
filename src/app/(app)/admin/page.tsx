@@ -1,0 +1,222 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import {
+  addChild, addChildrenBulk, addCoAdmin, adminOverview, createClass, createInvite, KIND_LABEL,
+  setConsent, setFeatures, setTeacherClass, transferOwner,
+} from "@/server/orgs";
+import { requireViewer } from "@/server/viewer";
+import { flash, run } from "@/server/form";
+import p from "@/ui/panel.module.css";
+
+export const metadata = { title: "기관 관리 · 다정한 알림장" };
+
+async function adminCtx() {
+  const v = await requireViewer();
+  if (v.ctx.kind !== "admin") redirect("/");
+  return v;
+}
+
+async function act(formData: FormData) {
+  "use server";
+  const v = await adminCtx();
+  const db = v.db;
+  const org = v.orgId;
+  const op = String(formData.get("op"));
+  const num = (k: string) => Number(formData.get(k));
+  const str = (k: string) => String(formData.get(k) ?? "");
+  await run("/admin", async () => {
+    let msg = "";
+    switch (op) {
+      case "class": await createClass(db, v.userId, org, str("name")); msg = "반을 만들었어요"; break;
+      case "teacherInvite": msg = `선생님 초대 코드: ${await createInvite(db, v.userId, org, "teacher")}`; break;
+      case "guardianInvite": msg = `보호자 초대 코드: ${await createInvite(db, v.userId, org, "guardian", num("childId"))}`; break;
+      case "assign": await setTeacherClass(db, v.userId, org, str("teacher"), num("classId"), str("on") === "1"); msg = "반 배정을 바꿨어요"; break;
+      case "child": await addChild(db, v.userId, org, num("classId"), str("name"), str("title") || "보호자", str("ok") === "1"); msg = "아이를 명단에 넣었어요"; break;
+      case "bulk": msg = `${await addChildrenBulk(db, v.userId, org, num("classId"), str("text"))}명을 명단에 넣었어요`; break;
+      case "consent": await setConsent(db, v.userId, num("childId"), str("ok") === "1", str("note") || "서면 동의서 근거"); msg = "사진 동의를 바꿨어요(기록 남김)"; break;
+      case "coadmin": await addCoAdmin(db, v.userId, org, str("teacher"), str("title")); msg = "관리자를 추가했어요"; break;
+      case "owner": await transferOwner(db, v.userId, org, str("to")); msg = "대표 관리자를 넘겼어요"; break;
+      case "features":
+        await setFeatures(db, v.userId, org, { medication: formData.has("medication"), pickup: formData.has("pickup"), attendance: formData.has("attendance") });
+        msg = "메뉴 설정을 저장했어요"; break;
+    }
+    revalidatePath("/", "layout");
+    return msg;
+  });
+}
+
+function Op({ op, children }: { op: string; children: React.ReactNode }) {
+  return (
+    <form action={act} className={p.row}>
+      <input type="hidden" name="op" value={op} />
+      {children}
+    </form>
+  );
+}
+
+async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
+  const v = await adminCtx();
+  const o = await adminOverview(v.db, v.userId, v.orgId);
+  const { ok, err } = flash(await searchParams);
+  const className = (id: number) => o.classes.find((c) => c.id === id)?.name ?? "";
+  const childInvite = new Map(o.openInvites.filter((i) => i.kind === "guardian").map((i) => [i.childId, i.code]));
+  const teacherCodes = o.openInvites.filter((i) => i.kind === "teacher");
+  const f = o.org.features;
+  return (
+    <>
+      <p className={p.muted}>{o.org.name} · {KIND_LABEL[o.org.kind]} · {o.me.isOwner ? "대표 관리자" : "관리자"}</p>
+      {ok && <p className={p.msg} role="status">{ok}</p>}
+      {err && <p className={p.err} role="alert">{err}</p>}
+
+      <div className={p.grid}>
+        <section className={p.card}>
+          <h2 className={p.h2}>① 반</h2>
+          <ul className={p.list}>
+            {o.classes.map((c) => (
+              <li key={c.id}>
+                <span className={p.grow}>{c.name}</span>
+                <span className={p.muted}>아이 {o.kids.filter((k) => k.classId === c.id).length}명</span>
+              </li>
+            ))}
+            {!o.classes.length && <li className={p.muted}>아직 반이 없어요. 먼저 반을 만들어 주세요.</li>}
+          </ul>
+          <Op op="class">
+            <input className={p.input} name="name" placeholder="새 반 이름 (예: 햇살반)" maxLength={20} required />
+            <button className={p.btn}>반 만들기</button>
+          </Op>
+        </section>
+
+        <section className={p.card}>
+          <h2 className={p.h2}>② 선생님</h2>
+          <p className={p.muted}>코드를 만들어 선생님께 전해 주세요. 선생님이 로그인 후 코드를 넣으면 여기에 나타나고, 담당 반을 체크하면 그 반에 알림장을 쓸 수 있어요.</p>
+          <Op op="teacherInvite"><button className={`${p.btn} ${p.ghost}`}>선생님 초대 코드 만들기</button></Op>
+          {teacherCodes.length > 0 && (
+            <p className={p.row}>
+              {teacherCodes.map((c) => <span key={c.code} className={p.codeBox}>{c.code}</span>)}
+              <span className={p.muted}>(14일 동안 한 번 쓸 수 있어요)</span>
+            </p>
+          )}
+          <ul className={p.list}>
+            {o.teachers.map((tch) => (
+              <li key={tch.userId}>
+                <span className={p.grow}>{tch.name} 선생님</span>
+                {o.classes.map((c) => {
+                  const on = tch.classIds.includes(c.id);
+                  return (
+                    <Op key={c.id} op="assign">
+                      <input type="hidden" name="teacher" value={tch.userId} />
+                      <input type="hidden" name="classId" value={c.id} />
+                      <input type="hidden" name="on" value={on ? "0" : "1"} />
+                      <button className={`${p.btn} ${p.small} ${on ? "" : p.ghost}`} aria-pressed={on}>{on ? "✓ " : ""}{c.name}</button>
+                    </Op>
+                  );
+                })}
+              </li>
+            ))}
+            {!o.teachers.length && <li className={p.muted}>아직 들어온 선생님이 없어요.</li>}
+          </ul>
+        </section>
+
+        <section className={p.card} style={{ gridColumn: "1 / -1" }}>
+          <h2 className={p.h2}>③ 원아 명단 · 보호자 초대 · 사진 동의</h2>
+          {o.classes.length ? (
+            <>
+              <Op op="child">
+                <select className={p.select} name="classId">{o.classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+                <input className={p.input} name="name" placeholder="아이 이름" maxLength={20} required />
+                <input className={p.input} name="title" placeholder="호칭 (어머님·아버님…)" maxLength={10} />
+                <label className={p.toggle}><input type="checkbox" name="ok" value="1" /> 사진 동의</label>
+                <button className={p.btn}>넣기</button>
+              </Op>
+              <details>
+                <summary>여러 명 한꺼번에 넣기</summary>
+                <form action={act} className={p.grid} style={{ gridTemplateColumns: "1fr", marginTop: 8 }}>
+                  <input type="hidden" name="op" value="bulk" />
+                  <select className={p.select} name="classId">{o.classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+                  <textarea className={p.input} style={{ height: 140, padding: 12 }} name="text" placeholder={"한 줄에 한 명: 이름, 호칭, 동의(O/X)\n예) 가나다, 어머님, O"} required />
+                  <button className={p.btn}>명단 넣기</button>
+                </form>
+              </details>
+              <ul className={p.list}>
+                {o.kids.map((k) => (
+                  <li key={k.id}>
+                    <span className={p.grow}>{k.name} <span className={p.muted}>{className(k.classId)} · {k.guardianTitle}</span></span>
+                    {k.linked ? (
+                      <span className={p.tag}>보호자 연결됨</span>
+                    ) : childInvite.get(k.id) ? (
+                      <span className={p.codeBox}>{childInvite.get(k.id)}</span>
+                    ) : (
+                      <Op op="guardianInvite">
+                        <input type="hidden" name="childId" value={k.id} />
+                        <button className={`${p.btn} ${p.small} ${p.ghost}`}>보호자 코드</button>
+                      </Op>
+                    )}
+                    <Op op="consent">
+                      <input type="hidden" name="childId" value={k.id} />
+                      <input type="hidden" name="ok" value={k.photoOk ? "0" : "1"} />
+                      <button className={`${p.btn} ${p.small} ${k.photoOk ? "" : p.danger}`} title="서면 동의서를 근거로 바꿉니다">
+                        사진 {k.photoOk ? "동의" : "미동의"}
+                      </button>
+                    </Op>
+                  </li>
+                ))}
+                {!o.kids.length && <li className={p.muted}>명단이 비어 있어요.</li>}
+              </ul>
+              <p className={p.muted}>사진 동의 버튼은 서면 동의서를 근거로 바꿀 때 쓰세요. 보호자도 앱에서 직접 바꿀 수 있고, 모든 변경은 기록돼요.</p>
+            </>
+          ) : (
+            <p className={p.muted}>반을 먼저 만들어 주세요.</p>
+          )}
+        </section>
+
+        <section className={p.card}>
+          <h2 className={p.h2}>④ 메뉴 켜기·끄기</h2>
+          <form action={act} className={p.grid} style={{ gridTemplateColumns: "1fr" }}>
+            <input type="hidden" name="op" value="features" />
+            <label className={p.toggle}><input type="checkbox" name="medication" defaultChecked={f.medication} /> 투약의뢰서</label>
+            <label className={p.toggle}><input type="checkbox" name="pickup" defaultChecked={f.pickup} /> 귀가동의서</label>
+            <label className={p.toggle}><input type="checkbox" name="attendance" defaultChecked={f.attendance} /> 출석부</label>
+            <button className={`${p.btn} ${p.ghost}`}>저장</button>
+          </form>
+          <p className={p.muted}>세 메뉴는 6단계에서 열립니다. 지금 설정해 두면 그대로 적용돼요.</p>
+        </section>
+
+        <section className={p.card}>
+          <h2 className={p.h2}>⑤ 관리자</h2>
+          <ul className={p.list}>
+            {o.admins.map((a) => (
+              <li key={a.userId}>
+                <span className={p.grow}>{a.name ?? "이름 없음"} <span className={p.muted}>{a.title ?? ""}</span></span>
+                {a.isOwner ? <span className={p.tag}>대표</span> : o.me.isOwner && (
+                  <Op op="owner">
+                    <input type="hidden" name="to" value={a.userId} />
+                    <button className={`${p.btn} ${p.small} ${p.ghost}`}>대표 넘기기</button>
+                  </Op>
+                )}
+              </li>
+            ))}
+          </ul>
+          {o.me.isOwner && o.teachers.length > 0 && (
+            <Op op="coadmin">
+              <select className={p.select} name="teacher">{o.teachers.map((tch) => <option key={tch.userId} value={tch.userId}>{tch.name}</option>)}</select>
+              <input className={p.input} name="title" placeholder="직함 (원감·행정)" maxLength={10} />
+              <button className={`${p.btn} ${p.ghost}`}>관리자로 추가</button>
+            </Op>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+
+export default function AdminPage(props: PageProps<"/admin">) {
+  return (
+    <div className={p.inner} style={{ padding: "20px 16px 96px" }}>
+      <h1 className={p.h1}>기관 관리</h1>
+      <Suspense>
+        <Body searchParams={props.searchParams} />
+      </Suspense>
+    </div>
+  );
+}

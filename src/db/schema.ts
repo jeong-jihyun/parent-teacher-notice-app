@@ -1,0 +1,194 @@
+/**
+ * DB 구조 (docs/roles.md 기준)
+ * - Auth.js 표: users / accounts / sessions / verification_tokens
+ * - 기관(orgs) → 관리자(org_admins), 선생님(org_teachers), 반(classes) → 담임(class_teachers), 원아(children)
+ * - 원아 1명에 보호자 계정 1명(children.guardian_user_id), 보호자는 여러 아이 가능
+ * - 학생은 계정 없음(명부만)
+ */
+import { sql } from "drizzle-orm";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+
+const now = () => timestamp({ withTimezone: true, mode: "string" }).notNull().defaultNow();
+
+// ===== Auth.js =====
+export const users = pgTable("users", {
+  id: text().primaryKey().$defaultFn(() => crypto.randomUUID()),
+  name: text(),
+  email: text().unique(),
+  emailVerified: timestamp({ mode: "date" }),
+  image: text(),
+  isOperator: boolean("is_operator").notNull().default(false),
+  createdAt: now(),
+});
+
+export const accounts = pgTable(
+  "accounts",
+  {
+    userId: text().notNull().references(() => users.id, { onDelete: "cascade" }),
+    type: text().notNull(),
+    provider: text().notNull(),
+    providerAccountId: text().notNull(),
+    refresh_token: text(),
+    access_token: text(),
+    expires_at: integer(),
+    token_type: text(),
+    scope: text(),
+    id_token: text(),
+    session_state: text(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.providerAccountId] })],
+);
+
+export const sessions = pgTable("sessions", {
+  sessionToken: text().primaryKey(),
+  userId: text().notNull().references(() => users.id, { onDelete: "cascade" }),
+  expires: timestamp({ mode: "date" }).notNull(),
+});
+
+export const verificationTokens = pgTable(
+  "verification_tokens",
+  {
+    identifier: text().notNull(),
+    token: text().notNull(),
+    expires: timestamp({ mode: "date" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.identifier, t.token] })],
+);
+
+// ===== 기관 =====
+export type OrgKind = "daycare" | "kindergarten" | "school" | "academy";
+export type OrgStatus = "pending" | "active" | "suspended" | "rejected";
+export type OrgFeatures = { medication: boolean; pickup: boolean; attendance: boolean };
+
+export const orgs = pgTable("orgs", {
+  id: serial().primaryKey(),
+  name: text().notNull(),
+  kind: text().$type<OrgKind>().notNull(),
+  status: text().$type<OrgStatus>().notNull().default("pending"),
+  features: jsonb().$type<OrgFeatures>().notNull(),
+  requestedBy: text("requested_by").notNull().references(() => users.id),
+  createdAt: now(),
+  decidedAt: timestamp("decided_at", { withTimezone: true, mode: "string" }),
+});
+
+export const orgAdmins = pgTable(
+  "org_admins",
+  {
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    isOwner: boolean("is_owner").notNull().default(false),
+    title: text(), // 원장, 원감, 행정 등
+    createdAt: now(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.userId] })],
+);
+
+export const orgTeachers = pgTable(
+  "org_teachers",
+  {
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    displayName: text("display_name").notNull(),
+    createdAt: now(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.userId] })],
+);
+
+export const classes = pgTable(
+  "classes",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    createdAt: now(),
+  },
+  (t) => [uniqueIndex("classes_org_name").on(t.orgId, t.name)],
+);
+
+export const classTeachers = pgTable(
+  "class_teachers",
+  {
+    classId: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.classId, t.userId] })],
+);
+
+/** 초대 코드: 선생님(기관 단위) / 보호자(아이 단위) */
+export const invites = pgTable(
+  "invites",
+  {
+    code: text().primaryKey(),
+    kind: text().$type<"teacher" | "guardian">().notNull(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    childId: integer("child_id"),
+    createdBy: text("created_by").notNull().references(() => users.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
+    usedBy: text("used_by").references(() => users.id),
+    usedAt: timestamp("used_at", { withTimezone: true, mode: "string" }),
+    createdAt: now(),
+  },
+  (t) => [index("invites_org").on(t.orgId)],
+);
+
+// ===== 원아·보호자 =====
+export const children = pgTable(
+  "children",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    classId: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    guardianTitle: text("guardian_title").notNull().default("보호자"), // 어머님·아버님 등
+    guardianUserId: text("guardian_user_id").references(() => users.id, { onDelete: "set null" }),
+    photoOk: boolean("photo_ok").notNull().default(false),
+    active: boolean().notNull().default(true),
+    createdAt: now(),
+  },
+  (t) => [index("children_class").on(t.classId), index("children_guardian").on(t.guardianUserId)],
+);
+
+/** 사진 공개 동의 변경 기록 */
+export const consentLogs = pgTable("consent_logs", {
+  id: serial().primaryKey(),
+  childId: integer("child_id").notNull().references(() => children.id, { onDelete: "cascade" }),
+  photoOk: boolean("photo_ok").notNull(),
+  changedBy: text("changed_by").notNull().references(() => users.id),
+  source: text().$type<"guardian" | "admin">().notNull(),
+  note: text(),
+  createdAt: now(),
+});
+
+// ===== 알림장 =====
+export const notices = pgTable(
+  "notices",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    classId: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+    kind: text().$type<"notice" | "announcement">().notNull().default("notice"),
+    title: text().notNull(),
+    body: text().notNull(),
+    items: text(),
+    important: boolean().notNull().default(false),
+    author: text(),
+    authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    photos: jsonb().$type<{ key: string; format: "jpeg" | "png"; width: number; height: number; bytes: number }[]>().notNull().default(sql`'[]'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (t) => [index("notices_class").on(t.classId, t.createdAt)],
+);
+
+/** 전달·읽음: 알림장 × 아이(=그 아이의 보호자) */
+export const deliveries = pgTable(
+  "deliveries",
+  {
+    id: serial().primaryKey(),
+    noticeId: integer("notice_id").notNull().references(() => notices.id, { onDelete: "cascade" }),
+    childId: integer("child_id").notNull().references(() => children.id, { onDelete: "cascade" }),
+    token: text().notNull().unique(),
+    status: text().$type<"queued" | "sent" | "failed" | "read">().notNull().default("queued"),
+    readAt: timestamp("read_at", { withTimezone: true, mode: "string" }),
+  },
+  (t) => [index("deliveries_notice").on(t.noticeId), index("deliveries_child").on(t.childId)],
+);

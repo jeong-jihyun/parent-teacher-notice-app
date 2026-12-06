@@ -1,9 +1,9 @@
-import { cookies } from "next/headers";
+import { requireViewer } from "@/server/viewer";
 
 export type Role = "parent" | "teacher";
 
-/** 로그인 연결 전 데모: 보호자/선생님 화면 전환(쿠키). 로그인 단계에서 실제 계정 역할로 바뀐다. */
+/** 화면 모드: 보호자 화면 / 교직원(관리자·선생님) 화면 */
 export async function getRole(): Promise<Role> {
-  const v = (await cookies()).get("demo_role")?.value;
-  return v === "teacher" ? "teacher" : "parent";
+  const v = await requireViewer();
+  return v.ctx.kind === "guardian" ? "parent" : "teacher";
 }

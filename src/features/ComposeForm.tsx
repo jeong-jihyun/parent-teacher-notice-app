@@ -26,7 +26,7 @@ async function shrink(file: File): Promise<File> {
   return new File([blob], file.name.replace(/\.[^.]+$/, type === "image/png" ? ".png" : ".jpg"), { type });
 }
 
-export function ComposeForm({ className, kids }: { className: string; kids: { child: string; photoOk: boolean }[] }) {
+export function ComposeForm({ className, classId, kind = "notice", kids }: { className: string; classId: number; kind?: "notice" | "announcement"; kids: { child: string; photoOk: boolean }[] }) {
   const [state, action, pending] = useActionState<PublishState, FormData>(publishNotice, null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -72,6 +72,8 @@ export function ComposeForm({ className, kids }: { className: string; kids: { ch
 
   function submit() {
     const fd = new FormData();
+    fd.set("classId", String(classId));
+    fd.set("kind", kind);
     fd.set("title", title);
     fd.set("body", body);
     fd.set("items", items);
@@ -95,7 +97,7 @@ export function ComposeForm({ className, kids }: { className: string; kids: { ch
         <div className={s.target}>
           <Icon name="users" />
           <span>
-            {className} 전체 <span className={s.count}>· 보호자 {kids.length}명</span>
+            {className} 전체 <span className={s.count}>· 아이 {kids.length}명</span>
           </span>
         </div>
       </div>
