@@ -6,30 +6,11 @@ import { stripMoov, topLevelBoxes } from "@/lib/mp4meta";
 import { addPhotosAction, addYoutubeAction, finishVideoAction, startVideoAction, type FormState } from "./actions";
 import { PhotoFileInput } from "@/features/PhotoFileInput";
 import { NeedDialog } from "@/features/NeedDialog";
+import { KidPicker, NO_KIDS, type PickKid } from "@/features/KidPicker";
 import a from "./album.module.css";
 
-type Kid = { child: string; photoOk: boolean };
+type Kid = PickKid;
 const MB = 1024 * 1024;
-
-function KidPicker({ kids, picked, setPicked }: { kids: Kid[]; picked: string[]; setPicked: (f: (x: string[]) => string[]) => void }) {
-  const blocked = picked.filter((k) => !kids.find((x) => x.child === k)?.photoOk);
-  return (
-    <>
-      <span className={a.muted}>나온 아이를 모두 골라 주세요(동의하지 않은 아이는 점선)</span>
-      <div className={a.kids}>
-        {kids.map((k) => {
-          const on = picked.includes(k.child);
-          return (
-            <button key={k.child} type="button" className={a.kid} aria-pressed={on} data-no={!k.photoOk || undefined} onClick={() => setPicked((x) => (on ? x.filter((y) => y !== k.child) : [...x, k.child]))}>
-              {k.child}{!k.photoOk ? " · 미동의" : ""}
-            </button>
-          );
-        })}
-      </div>
-      {blocked.length > 0 && <p className={a.err}>사진 공개에 동의하지 않은 아이가 있어요: {blocked.join(", ")}</p>}
-    </>
-  );
-}
 
 async function shrink(file: File): Promise<File> {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -87,7 +68,7 @@ export function AlbumUpload({
   const [pState, photoAction, pPending] = useActionState<FormState, FormData>(addPhotosAction, null);
   const [yState, ytAction, yPending] = useActionState<FormState, FormData>(addYoutubeAction, null);
   const kids = kidsByClass[classId] ?? [];
-  const blocked = picked.some((k) => !kids.find((x) => x.child === k)?.photoOk);
+  const blocked = picked.some((k) => k !== NO_KIDS && !kids.find((x) => x.child === k)?.photoOk);
 
   async function uploadVideo() {
     if (!video) return;
@@ -140,7 +121,7 @@ export function AlbumUpload({
           style={{ boxShadow: "none", padding: 0 }}
           onSubmit={(e) => {
             e.preventDefault();
-            const r = [!photos.length && "올릴 사진을 골라 주세요.", !picked.length && "사진에 나온 아이를 골라 주세요.", blocked && "사진 공개에 동의하지 않은 아이는 올릴 수 없어요. 기관 관리에서 동의를 확인해 주세요."].filter(Boolean) as string[];
+            const r = [!photos.length && "올릴 사진을 골라 주세요.", !picked.length && "사진에 누가 나왔는지 골라 주세요. 아이가 안 나왔으면 ‘아이가 나오지 않았어요’를 눌러 주세요.", blocked && "사진 공개에 동의하지 않은 아이는 올릴 수 없어요. 기관 관리에서 동의를 확인해 주세요."].filter(Boolean) as string[];
             if (r.length) return setNeed(r);
             const fd = new FormData();
             fd.set("classId", String(classId));
@@ -159,7 +140,7 @@ export function AlbumUpload({
             setPhotos((x) => [...x, ...add].slice(0, 10));
           }} />
           {photos.length > 0 && <p className={a.muted}>{photos.length}장 골랐어요(최대 10장) · <button type="button" className={a.multiLink} style={{ display: "inline" }} onClick={() => setPhotos([])}>다시 고르기</button></p>}
-          <KidPicker kids={kids} picked={picked} setPicked={setPicked} />
+          <KidPicker kids={kids} picked={picked} setPicked={setPicked} allowNoKids />
           <input className={a.input} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder="설명 (선택)" />
           {pState?.error && <p className={a.err}>{pState.error}</p>}
           {pState?.ok && <p className={a.ok}>{pState.ok}</p>}
@@ -196,13 +177,13 @@ export function AlbumUpload({
             }} />
           </label>
           {video && <p className={a.muted}>{video.file.name} · {(video.file.size / MB).toFixed(1)}MB · {Math.round(video.seconds)}초</p>}
-          <KidPicker kids={kids} picked={picked} setPicked={setPicked} />
+          <KidPicker kids={kids} picked={picked} setPicked={setPicked} what="영상" allowNoKids />
           <input className={a.input} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder="설명 (선택)" />
           {progress !== null && <span className={a.progress}><i style={{ width: `${progress}%` }} /></span>}
           {msg?.error && <p className={a.err}>{msg.error}</p>}
           {msg?.ok && <p className={a.ok}>{msg.ok}</p>}
           <button type="button" className={a.btn} disabled={progress !== null} onClick={() => {
-            const r = [!video && "올릴 동영상을 골라 주세요.", !picked.length && "영상에 나온 아이를 골라 주세요.", blocked && "사진 공개에 동의하지 않은 아이는 올릴 수 없어요. 기관 관리에서 동의를 확인해 주세요."].filter(Boolean) as string[];
+            const r = [!video && "올릴 동영상을 골라 주세요.", !picked.length && "영상에 누가 나왔는지 골라 주세요. 아이가 안 나왔으면 ‘아이가 나오지 않았어요’를 눌러 주세요.", blocked && "사진 공개에 동의하지 않은 아이는 올릴 수 없어요. 기관 관리에서 동의를 확인해 주세요."].filter(Boolean) as string[];
             if (r.length) setNeed(r);
             else uploadVideo();
           }}>

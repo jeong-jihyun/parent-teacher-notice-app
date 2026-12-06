@@ -102,3 +102,17 @@ describe("동영상 저장소 지급·용량", () => {
     await expect(startVideoUpload(db, store, teacher, { ...v, bytes: 200 })).rejects.toThrow("남은 용량");
   });
 });
+
+describe("아이가 나오지 않은 사진", () => {
+  it("'아이 없음'만 고르면 통과, 이름과 섞으면 막는다", async () => {
+    const { checkKids, NO_KIDS } = await import("../media");
+    const db2 = await makeDb();
+    for (const u of ["op", "owner"]) await addUser(db2, u, u === "op");
+    const org = await o.applyOrg(db2, "owner", "가짜어린이집", "daycare");
+    await o.decideOrg(db2, "op", org, true);
+    const c = await o.createClass(db2, "owner", org, "햇살반");
+    expect(await checkKids(db2, c, [NO_KIDS])).toEqual([]);
+    await expect(checkKids(db2, c, [NO_KIDS, "가짜아이"])).rejects.toThrow("함께 고를 수 없어요");
+    await expect(checkKids(db2, c, [])).rejects.toThrow("골라 주세요");
+  });
+});

@@ -79,8 +79,13 @@ export async function grantsOverview(db: Db) {
 }
 
 // ===== 사진 동의 확인(동영상·앨범 사진 공용) =====
+/** 올린 사람이 '아이가 나오지 않은 사진·영상'이라고 확인했을 때 kids 대신 보내는 표시 */
+export const NO_KIDS = "__none__";
+
 export async function checkKids(db: Db, classId: number, kidsIn: string[]) {
   const kids = [...new Set(kidsIn.map((k) => k.trim()).filter(Boolean))];
+  if (kids.length === 1 && kids[0] === NO_KIDS) return [];
+  if (kids.includes(NO_KIDS)) throw new RuleError("'아이가 나오지 않음'과 아이 이름을 함께 고를 수 없어요");
   if (!kids.length) throw new RuleError("영상·사진에 나온 아이를 골라 주세요(사진 공개 동의 확인용)");
   const rows = await db.select({ name: t.children.name, ok: t.children.photoOk }).from(t.children).where(and(eq(t.children.classId, classId), eq(t.children.active, true), inArray(t.children.name, kids)));
   const missing = kids.filter((k) => !rows.some((r) => r.name === k));

@@ -6,6 +6,7 @@ import { editNoticeAction, publishNotice, type PublishState } from "@/app/action
 import { Icon } from "@/ui/Icon";
 import ui from "@/ui/ui.module.css";
 import { PhotoFileInput } from "./PhotoFileInput";
+import { KidPicker } from "./KidPicker";
 import s from "./compose.module.css";
 import { RichEditor } from "./RichEditor";
 import { FileAttach, type AttachItem } from "./FileAttach";
@@ -230,27 +231,7 @@ export function ComposeForm({
       {newPhotos.length > 0 && (
         <div className={s.field}>
           <span className={s.label}>{edit ? "새로 넣은 사진 속 아이" : "사진 속 아이"}</span>
-          <p className={s.hint}>사진에 나온 아이를 모두 눌러 주세요. 동의하지 않은 아이는 회색으로 보여요.</p>
-          {!kids.length && <p className={s.error}>이 반에 등록된 원아가 없어요. 관리 화면에서 원아 명단을 먼저 넣어 주세요.</p>}
-          <div className={s.chips} role="group" aria-label="사진에 나온 아이 선택">
-            {kids.map((k) => {
-              const on = picked.includes(k.child);
-              return (
-                <button
-                  key={k.child}
-                  type="button"
-                  className={s.chip}
-                  aria-pressed={on}
-                  data-blocked={!k.photoOk || undefined}
-                  onClick={() => setPicked((x) => (on ? x.filter((y) => y !== k.child) : [...x, k.child]))}
-                >
-                  {on && <Icon name="check" size={14} stroke={2.8} />}
-                  {k.child}
-                  {!k.photoOk && <span className={s.noConsent}>미동의</span>}
-                </button>
-              );
-            })}
-          </div>
+          <KidPicker kids={kids} picked={picked} setPicked={setPicked} />
         </div>
       )}
 
