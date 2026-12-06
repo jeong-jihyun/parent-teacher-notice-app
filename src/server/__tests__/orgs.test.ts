@@ -99,7 +99,8 @@ describe("최고관리자·직접 등록", () => {
   it("최고관리자 이메일과 맞춰 운영자 표시가 바뀐다", async () => {
     const list = ["boss@example.test"];
     expect(await o.syncOperator(db, "stranger", "boss@example.test", list)).toBe(true);
-    expect(await o.syncOperator(db, "op", "op@example.test", list)).toBe(false);
+    expect(await o.syncOperator(db, "teacher", "teacher@example.test", list)).toBe(false);
+    expect(await o.syncOperator(db, "op", "op@example.test", list)).toBe(true); // 이미 지정된 계정은 유지
   });
   it("최고관리자는 기관을 바로 등록하고, 신청 없이 모든 기관을 관리할 수 있다", async () => {
     const id = await o.createOrgDirect(db, "op", "새누리어린이집", "daycare", "owner2@example.test");

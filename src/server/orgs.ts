@@ -32,11 +32,11 @@ export function operatorEmails(): string[] {
   return (process.env.OPERATOR_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 }
 
-/** 로그인할 때마다 운영자 표시를 이메일 목록과 맞춘다. */
+/** 이메일이 최고관리자 목록에 있으면 최고관리자로 지정한다(문자·이메일 인증으로 지정된 계정은 그대로 둔다). */
 export async function syncOperator(db: Db, userId: string, email: string | null | undefined, list = operatorEmails()) {
-  const isOp = !!email && list.includes(email.toLowerCase());
-  if ((await isOperatorUser(db, userId)) !== isOp) await db.update(t.users).set({ isOperator: isOp }).where(eq(t.users.id, userId));
-  return isOp;
+  const match = !!email && list.includes(email.toLowerCase());
+  if (match && !(await isOperatorUser(db, userId))) await db.update(t.users).set({ isOperator: true }).where(eq(t.users.id, userId));
+  return match || (await isOperatorUser(db, userId));
 }
 
 async function isOperatorUser(db: Db, userId: string) {

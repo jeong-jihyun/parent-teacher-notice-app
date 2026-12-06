@@ -196,3 +196,19 @@ export const deliveries = pgTable(
   },
   (t) => [index("deliveries_notice").on(t.noticeId), index("deliveries_child").on(t.childId)],
 );
+
+/** 최고관리자 본인 확인 코드(문자·이메일). 코드는 해시만 저장한다. */
+export const operatorCodes = pgTable(
+  "operator_codes",
+  {
+    id: serial().primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    channel: text().$type<"email" | "sms">().notNull(),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer().notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true, mode: "string" }),
+    createdAt: now(),
+  },
+  (t) => [index("operator_codes_user").on(t.userId, t.createdAt)],
+);
