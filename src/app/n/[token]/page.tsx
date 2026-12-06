@@ -1,3 +1,4 @@
+import { NoticeBody } from "@/features/NoticeBody";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import s from "@/app/(app)/screens.module.css";
@@ -47,7 +48,7 @@ async function Opened({ params }: { params: PageProps<"/n/[token]">["params"] })
           ))}
         </div>
       )}
-      <p className={s.body}>{n.body}</p>
+      <NoticeBody body={n.body} bodyHtml={n.bodyHtml} />
       {n.items && (
         <div className={s.items}>
           <span className={s.itemsCheck}>

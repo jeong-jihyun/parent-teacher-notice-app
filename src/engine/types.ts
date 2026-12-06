@@ -29,7 +29,8 @@ export type NoticeRow = {
   classId: number;
   kind: NoticeKind; // 알림장 | 공지
   title: string;
-  body: string;
+  body: string; // 본문(글자만) — 길이 규칙·미리보기·문자용
+  bodyHtml?: string | null; // 서식 있는 본문(정제된 HTML, 선택)
   items: string | null; // 준비물 안내(선택)
   important: boolean; // 필독
   author: string | null; // 작성 교사 표시 이름

@@ -3,15 +3,16 @@
  * 이메일: Resend(RESEND_API_KEY, RESEND_FROM) / 문자: 솔라피(SOLAPI_API_KEY, SOLAPI_API_SECRET, SOLAPI_SENDER)
  */
 import { createHmac, randomBytes } from "node:crypto";
+import type { Mail } from "./templates";
 
 export const emailReady = () => !!process.env.RESEND_API_KEY;
 export const smsReady = () => !!(process.env.SOLAPI_API_KEY && process.env.SOLAPI_API_SECRET && process.env.SOLAPI_SENDER);
 
-export async function sendEmail(to: string, subject: string, text: string) {
+export async function sendEmail(to: string, mail: Mail) {
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || "다정한 알림장 <onboarding@resend.dev>", to: [to], subject, text }),
+    body: JSON.stringify({ from: process.env.RESEND_FROM || "다정한 알림장 <onboarding@resend.dev>", to: [to], subject: mail.subject, html: mail.html, text: mail.text }),
   });
   if (!r.ok) throw new Error(`email ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }

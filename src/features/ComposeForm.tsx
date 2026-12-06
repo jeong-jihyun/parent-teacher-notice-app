@@ -5,6 +5,7 @@ import { publishNotice, type PublishState } from "@/app/actions";
 import { Icon } from "@/ui/Icon";
 import ui from "@/ui/ui.module.css";
 import s from "./compose.module.css";
+import { RichEditor } from "./RichEditor";
 
 const MAX_PHOTOS = 3;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -30,6 +31,7 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
   const [state, action, pending] = useActionState<PublishState, FormData>(publishNotice, null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [bodyHtml, setBodyHtml] = useState("");
   const [items, setItems] = useState("");
   const [important, setImportant] = useState(false);
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -42,7 +44,7 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
 
   const blocked = useMemo(() => picked.filter((k) => !kids.find((x) => x.child === k)?.photoOk), [picked, kids]);
   const needKids = photos.length > 0 && picked.length === 0;
-  const canPost = title.trim() && body.trim() && !blocked.length && !needKids && !pending;
+  const canPost = title.trim() && body.trim() && [...body].length <= 2000 && !blocked.length && !needKids && !pending;
 
   async function addFiles(list: FileList | null) {
     setPhotoError(null);
@@ -76,6 +78,7 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
     fd.set("kind", kind);
     fd.set("title", title);
     fd.set("body", body);
+    fd.set("bodyHtml", bodyHtml);
     fd.set("items", items);
     if (important) fd.set("important", "1");
     photos.forEach((p) => fd.append("photos", p.file));
@@ -108,11 +111,19 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
         <span className={s.counter}>{[...title].length}/60</span>
       </label>
 
-      <label className={s.field}>
+      <div className={s.field}>
         <span className={s.label}>내용</span>
-        <textarea className={s.textarea} value={body} maxLength={2000} onChange={(e) => setBody(e.target.value)} placeholder="오늘은 날씨가 좋아 바깥놀이를 진행했습니다." rows={6} required />
-        <span className={s.counter}>{[...body].length}/2,000</span>
-      </label>
+        <RichEditor
+          placeholder="오늘은 날씨가 좋아 바깥놀이를 진행했습니다."
+          maxChars={2000}
+          length={[...body].length}
+          onChange={(html, text) => {
+            setBodyHtml(html);
+            setBody(text);
+          }}
+        />
+        <span className={s.counter} style={[...body].length > 2000 ? { color: "var(--danger)" } : undefined}>{[...body].length}/2,000</span>
+      </div>
 
       <label className={s.field}>
         <span className={s.label}>

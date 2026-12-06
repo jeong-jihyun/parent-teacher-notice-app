@@ -15,12 +15,18 @@
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
     "@neondatabase/serverless": "^1.2.2",
+    "@tiptap/extension-highlight": "^3.35.1",
+    "@tiptap/extension-text-style": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
     "@vercel/blob": "^2.9.0",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.0",
     "next-auth": "^5.0.0-beta.32",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sanitize-html": "^2.18.2",
     "sharp": "^0.35.6"
   },
   "devDependencies": {
@@ -28,6 +34,7 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/sanitize-html": "^2.16.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",

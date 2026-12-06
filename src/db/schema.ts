@@ -173,6 +173,7 @@ export const notices = pgTable(
     kind: text().$type<"notice" | "announcement">().notNull().default("notice"),
     title: text().notNull(),
     body: text().notNull(),
+    bodyHtml: text("body_html"),
     items: text(),
     important: boolean().notNull().default(false),
     author: text(),

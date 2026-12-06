@@ -7,6 +7,7 @@ import { NoticeError, openByToken, publish } from "@/engine";
 import { signOut } from "@/auth";
 import { CTX_COOKIE, requireViewer, repoFor, photoStore } from "@/server/viewer";
 import { RuleError, setConsent } from "@/server/orgs";
+import { htmlToText, sanitizeNoticeHtml } from "@/lib/rich-text";
 
 /** 역할 전환(관리자·선생님·보호자) — 내가 가진 역할 중에서만 고를 수 있다. */
 export async function switchContext(formData: FormData) {
@@ -52,6 +53,10 @@ export async function publishNotice(_prev: PublishState, formData: FormData): Pr
   if (!cls || !v.writable.includes(classId)) return { error: "이 반에는 알림장을 쓸 수 없어요." };
   const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 3);
   const author = v.ctx.kind === "admin" ? `${v.orgName} 관리자` : `${cls.name} ${v.teacherName} 선생님`;
+  // 서식 본문은 서버에서 다시 정제하고, 글자 수 규칙은 글자만 뽑아 검사한다.
+  const rawHtml = String(formData.get("bodyHtml") ?? "");
+  const bodyHtml = rawHtml.trim() ? sanitizeNoticeHtml(rawHtml) : null;
+  const body = bodyHtml ? htmlToText(bodyHtml) : String(formData.get("body") ?? "");
   let noticeId: number;
   try {
     const r = await publish(repoFor(v), photoStore(), {
@@ -59,7 +64,8 @@ export async function publishNotice(_prev: PublishState, formData: FormData): Pr
       kind: formData.get("kind") === "announcement" ? "announcement" : "notice",
       author,
       title: String(formData.get("title") ?? ""),
-      body: String(formData.get("body") ?? ""),
+      body,
+      bodyHtml,
       items: String(formData.get("items") ?? ""),
       important: formData.get("important") === "1",
       photos: await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))),

@@ -22,6 +22,13 @@
       "when": 1796542091102,
       "tag": "0002_operator_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796543581981,
+      "tag": "0003_notice_body_html",
+      "breakpoints": true
     }
   ]
 }

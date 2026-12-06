@@ -1,3 +1,4 @@
+import { NoticeBody } from "@/features/NoticeBody";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { markRead } from "@/app/actions";
@@ -38,7 +39,7 @@ export async function NoticeDetail({ id, back, title }: { id: number; back: stri
             ))}
           </div>
         )}
-        <p className={s.body}>{n.body}</p>
+        <NoticeBody body={n.body} bodyHtml={n.bodyHtml} />
         {n.items && (
           <div className={s.items}>
             <span className={s.itemsCheck}>

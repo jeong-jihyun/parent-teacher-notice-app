@@ -5,6 +5,7 @@ import type { Db } from "@/db";
 import * as t from "@/db/schema";
 import { operatorEmails, RuleError } from "./orgs";
 import { emailReady, sendEmail, sendSms, smsReady } from "./send";
+import { verifyMail, verifySms } from "./send/templates";
 
 const TTL = 10 * 60_000;
 const COOLDOWN = 60_000;
@@ -40,10 +41,9 @@ export async function requestCode(db: Db, userId: string, channel: "email" | "sm
   if (recent.length >= MAX_PER_HOUR) throw new RuleError("요청이 너무 많아요. 1시간 뒤 다시 시도해 주세요");
   if (recent[0] && now - new Date(recent[0].createdAt).getTime() < COOLDOWN) throw new RuleError("1분 뒤에 다시 받을 수 있어요");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  const msg = `[다정한 알림장] 최고관리자 인증번호 ${code} (10분 안에 입력)`;
   try {
-    if (channel === "email") await deps.email(target, "다정한 알림장 최고관리자 인증번호", `${msg}\n\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.`);
-    else await deps.sms(target, msg);
+    if (channel === "email") await deps.email(target, verifyMail(code));
+    else await deps.sms(target, verifySms(code));
   } catch (e) {
     console.error("[operator-verify] send failed", e);
     const auth = /\b(401|403)\b/.test(String(e));

@@ -89,6 +89,9 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
         </form>
       </section>
 
+      <p className={p.muted} style={{ gridColumn: "1 / -1" }}>
+        <a className={p.back} href="/operator/templates">메일·문자 템플릿 미리보기 →</a>
+      </p>
       <section className={p.card} style={{ gridColumn: "1 / -1" }}>
         <h2 className={p.h2}>③ 이용 중인 기관 {active.length}곳</h2>
         <p className={p.muted}>‘관리하기’를 누르면 그 기관의 관리 화면으로 들어가서 반 만들기, 선생님 등록, 원아 명단·보호자 등록을 할 수 있어요.</p>

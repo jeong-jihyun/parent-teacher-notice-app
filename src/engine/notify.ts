@@ -19,6 +19,8 @@ export type PublishInput = {
   className: string;
   title: string;
   body: string;
+  /** 서식 있는 본문(호출 쪽에서 정제한 HTML). 글자 수 규칙은 body로 검사한다. */
+  bodyHtml?: string | null;
   kind?: NoticeKind;
   items?: string | null;
   important?: boolean;
@@ -84,7 +86,7 @@ export async function publish(repo: Repo, photoStore: PhotoStore, input: Publish
       stored.push({ key, format: c.photo.format, width: c.photo.width, height: c.photo.height, bytes: c.photo.data.byteLength });
     }
     saved = await repo.transaction(async (tx) => {
-      const n = await tx.insertNotice({ classId: cls.id, kind: input.kind ?? "notice", title, body, items, important: !!input.important, author: input.author?.trim() || null, photos: stored, created });
+      const n = await tx.insertNotice({ classId: cls.id, kind: input.kind ?? "notice", title, body, bodyHtml: input.bodyHtml ?? null, items, important: !!input.important, author: input.author?.trim() || null, photos: stored, created });
       const ds = [];
       for (const g of guardians) {
         ds.push({ guardian: g, row: await tx.insertDelivery({ noticeId: n.id, guardianId: g.id, token: newToken(), status: "queued", readAt: null }) });
@@ -116,7 +118,7 @@ export async function publish(repo: Repo, photoStore: PhotoStore, input: Publish
   return { noticeId, guardians: guardians.length, sent, failed, photos: stored };
 }
 
-export type OpenedNotice = { noticeId: number; title: string; body: string; items: string | null; author: string | null; photos: StoredPhoto[]; created: string; readAt: string };
+export type OpenedNotice = { noticeId: number; title: string; body: string; bodyHtml: string | null; items: string | null; author: string | null; photos: StoredPhoto[]; created: string; readAt: string };
 
 /** 보호자가 개인 링크를 열 때: 내용을 돌려주고 읽음으로 기록(처음 연 시각만 남김). */
 export async function openByToken(repo: Repo, token: string, now?: Date): Promise<OpenedNotice> {
@@ -129,7 +131,7 @@ export async function openByToken(repo: Repo, token: string, now?: Date): Promis
     readAt = (now ?? new Date()).toISOString();
     await repo.updateDelivery(d.id, { readAt, status: "read" });
   }
-  return { noticeId: n.id, title: n.title, body: n.body, items: n.items, author: n.author, photos: n.photos, created: n.created, readAt };
+  return { noticeId: n.id, title: n.title, body: n.body, bodyHtml: n.bodyHtml ?? null, items: n.items, author: n.author, photos: n.photos, created: n.created, readAt };
 }
 
 /** 실패·대기 전달을 다시 보낸다. 성공한 건수를 돌려준다. */

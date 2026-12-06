@@ -6,7 +6,7 @@ import { addUser, makeDb } from "./testdb";
 
 let db: Db;
 let sent: string[];
-const deps = { email: async (_to: string, _s: string, text: string) => void sent.push(text), sms: async (_to: string, text: string) => void sent.push(text) };
+const deps = { email: async (_to: string, m: { text: string }) => void sent.push(m.text), sms: async (_to: string, text: string) => void sent.push(text) };
 const codeOf = () => sent.at(-1)!.match(/\d{6}/)![0];
 
 beforeEach(async () => {
