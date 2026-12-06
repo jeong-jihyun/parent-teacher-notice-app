@@ -1,7 +1,7 @@
 "use client";
 
 /** 앨범 올리기: 사진(교직원) · 동영상(선생님만, 지급된 기관만) · 유튜브 링크 */
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { stripMoov, topLevelBoxes } from "@/lib/mp4meta";
 import { addPhotosAction, addYoutubeAction, finishVideoAction, startVideoAction, type FormState } from "./actions";
 import a from "./album.module.css";
@@ -73,6 +73,7 @@ export function AlbumUpload({
   quota: { granted: number; used: number; left: number } | null;
 }) {
   const [mode, setMode] = useState<"photo" | "video" | "youtube">("photo");
+  const photoRef = useRef<HTMLInputElement>(null);
   const [classId, setClassId] = useState(classes[0]?.id ?? 0);
   const [picked, setPicked] = useState<string[]>([]);
   const [caption, setCaption] = useState("");
@@ -144,24 +145,15 @@ export function AlbumUpload({
             setPhotos([]);
           }}
         >
-          <label className={`${a.btn} ${a.ghost}`} style={{ display: "grid", placeItems: "center" }}>
-            갤러리에서 사진 고르기 {photos.length > 0 ? `(+1장 더)` : ""}
-            <input type="file" accept="image/*" hidden onChange={async (e) => {
-              const fs = Array.from(e.target.files ?? []);
-              e.target.value = "";
-              const add = await Promise.all(fs.map((f) => shrink(f).catch(() => f)));
-              setPhotos((x) => [...x, ...add].slice(0, 10));
-            }} />
-          </label>
-          <label className={a.multiLink}>
-            여러 장 한 번에 고르기(파일에서)
-            <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
-              const fs = Array.from(e.target.files ?? []);
-              e.target.value = "";
-              const add = await Promise.all(fs.map((f) => shrink(f).catch(() => f)));
-              setPhotos((x) => [...x, ...add].slice(0, 10));
-            }} />
-          </label>
+          <button type="button" className={`${a.btn} ${a.ghost}`} onClick={() => photoRef.current?.click()} disabled={photos.length >= 10}>
+            📷 사진 추가 (최대 10장)
+          </button>
+          <input ref={photoRef} type="file" accept="image/*" multiple hidden onChange={async (e) => {
+            const fs = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            const add = await Promise.all(fs.map((f) => shrink(f).catch(() => f)));
+            setPhotos((x) => [...x, ...add].slice(0, 10));
+          }} />
           {photos.length > 0 && <p className={a.muted}>{photos.length}장 골랐어요(최대 10장) · <button type="button" className={a.multiLink} style={{ display: "inline" }} onClick={() => setPhotos([])}>다시 고르기</button></p>}
           <KidPicker kids={kids} picked={picked} setPicked={setPicked} />
           <input className={a.input} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder="설명 (선택)" />
