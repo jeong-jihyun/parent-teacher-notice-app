@@ -10,7 +10,9 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "cli": "tsx --tsconfig tsconfig.json scripts/cli.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "local:seed": "tsx scripts/local-seed.mts",
+    "local:dev": "bash scripts/local-dev.sh"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",

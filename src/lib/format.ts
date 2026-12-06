@@ -45,4 +45,4 @@ export function greeting(now = new Date()) {
 }
 
 /** 이름에서 성을 뺀 부르는 이름: 김지우 → 지우 */
-export const givenName = (name: string) => (name.length >= 3 ? name.slice(1) : name);
+export const givenName = (name: string) => (name.length === 3 ? name.slice(1) : name);

@@ -44,3 +44,6 @@ next-env.d.ts
 notices.json
 *.db
 photos_clean/
+
+# 로컬 시험 DB·계정
+/.local/

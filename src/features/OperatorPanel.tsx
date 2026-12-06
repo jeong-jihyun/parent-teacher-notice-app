@@ -9,6 +9,7 @@ import { CTX_COOKIE, getUser } from "@/server/viewer";
 import { GB, grantMedia, grantsOverview, MAX_GRANTS, revokeMedia } from "@/server/media";
 import { r2Check } from "@/server/r2";
 import { run } from "@/server/form";
+import { DemoAccounts } from "./DemoAccounts";
 import p from "@/ui/panel.module.css";
 
 const back = (fd: FormData) => (String(fd.get("back") ?? "/operator").startsWith("/") ? String(fd.get("back")) : "/operator");
@@ -76,6 +77,7 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
   const poolLeft = media.pool - media.granted;
   return (
     <div className={p.grid}>
+      <DemoAccounts />
       <section className={p.card}>
         <h2 className={p.h2}>① 승인 대기 {pending.length}건</h2>
         <p className={p.muted}>기관 대표가 신청한 기관이에요. 승인하면 신청한 사람이 그 기관의 대표 관리자가 됩니다.</p>

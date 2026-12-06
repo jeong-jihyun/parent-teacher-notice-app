@@ -12,6 +12,15 @@ export function getDb(): Db {
   if (!g.__db) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL이 없습니다");
+    if (url.startsWith("pglite:")) {
+      // 로컬 시험용(내 컴퓨터 안 DB). 운영에서는 쓰지 않는다.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { PGlite } = require("@electric-sql/pglite") as typeof import("@electric-sql/pglite");
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { drizzle: local } = require("drizzle-orm/pglite") as typeof import("drizzle-orm/pglite");
+      g.__db = local({ client: new PGlite(url.slice(7)), schema, casing: "snake_case" }) as unknown as Db;
+      return g.__db;
+    }
     g.__db = drizzle({ client: new Pool({ connectionString: url }), schema, casing: "snake_case" }) as unknown as Db;
   }
   return g.__db;
