@@ -86,7 +86,7 @@ export async function checkKids(db: Db, classId: number, kidsIn: string[]) {
   const kids = [...new Set(kidsIn.map((k) => k.trim()).filter(Boolean))];
   if (kids.length === 1 && kids[0] === NO_KIDS) return [];
   if (kids.includes(NO_KIDS)) throw new RuleError("'아이가 나오지 않음'과 아이 이름을 함께 고를 수 없어요");
-  if (!kids.length) throw new RuleError("영상·사진에 나온 아이를 골라 주세요(사진 공개 동의 확인용)");
+  if (!kids.length) return []; // 앨범은 아이 고르기 없이 올린다(사용자 결정 2026-12-06)
   const rows = await db.select({ name: t.children.name, ok: t.children.photoOk }).from(t.children).where(and(eq(t.children.classId, classId), eq(t.children.active, true), inArray(t.children.name, kids)));
   const missing = kids.filter((k) => !rows.some((r) => r.name === k));
   if (missing.length) throw new RuleError(`반에 없는 아이예요: ${missing.join(", ")}`);

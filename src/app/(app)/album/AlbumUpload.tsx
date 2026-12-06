@@ -6,10 +6,9 @@ import { stripMoov, topLevelBoxes } from "@/lib/mp4meta";
 import { addPhotosAction, addYoutubeAction, finishVideoAction, startVideoAction, type FormState } from "./actions";
 import { PhotoFileInput } from "@/features/PhotoFileInput";
 import { NeedDialog } from "@/features/NeedDialog";
-import { KidPicker, NO_KIDS, type PickKid } from "@/features/KidPicker";
 import a from "./album.module.css";
 
-type Kid = PickKid;
+type Kid = { child: string; photoOk: boolean };
 const MB = 1024 * 1024;
 
 async function shrink(file: File): Promise<File> {
@@ -48,7 +47,7 @@ async function stripVideo(file: File): Promise<File> {
 }
 
 export function AlbumUpload({
-  classes, kidsByClass, canVideo, quota,
+  classes, canVideo, quota,
 }: {
   classes: { id: number; name: string }[];
   kidsByClass: Record<number, Kid[]>;
@@ -58,7 +57,6 @@ export function AlbumUpload({
   const [mode, setMode] = useState<"photo" | "video" | "youtube">("photo");
   const photoRef = useRef<HTMLInputElement>(null);
   const [classId, setClassId] = useState(classes[0]?.id ?? 0);
-  const [picked, setPicked] = useState<string[]>([]);
   const [caption, setCaption] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
   const [video, setVideo] = useState<{ file: File; seconds: number } | null>(null);
@@ -67,8 +65,6 @@ export function AlbumUpload({
   const [need, setNeed] = useState<string[] | null>(null);
   const [pState, photoAction, pPending] = useActionState<FormState, FormData>(addPhotosAction, null);
   const [yState, ytAction, yPending] = useActionState<FormState, FormData>(addYoutubeAction, null);
-  const kids = kidsByClass[classId] ?? [];
-  const blocked = picked.some((k) => k !== NO_KIDS && !kids.find((x) => x.child === k)?.photoOk);
 
   async function uploadVideo() {
     if (!video) return;
@@ -77,7 +73,7 @@ export function AlbumUpload({
       setProgress(0);
       const clean = await stripVideo(video.file);
       const type = clean.type === "video/quicktime" ? "video/quicktime" : "video/mp4";
-      const st = await startVideoAction({ classId, bytes: clean.size, seconds: video.seconds, contentType: type, kids: picked, caption });
+      const st = await startVideoAction({ classId, bytes: clean.size, seconds: video.seconds, contentType: type, kids: [], caption });
       if (st.error || !st.url || !st.id) throw new Error(st.error ?? "올리지 못했어요");
       await new Promise<void>((res, rej) => {
         const x = new XMLHttpRequest();
@@ -92,7 +88,6 @@ export function AlbumUpload({
       if (fin.error) throw new Error(fin.error);
       setMsg({ ok: "동영상을 앨범에 올렸어요" });
       setVideo(null);
-      setPicked([]);
       setCaption("");
     } catch (e) {
       setMsg({ error: e instanceof Error ? e.message : "올리지 못했어요" });
@@ -110,7 +105,7 @@ export function AlbumUpload({
         <button type="button" className={a.tab} aria-pressed={mode === "youtube"} onClick={() => setMode("youtube")}>▶ 유튜브</button>
       </div>
       {classes.length > 1 && (
-        <select className={a.select} value={classId} onChange={(e) => { setClassId(Number(e.target.value)); setPicked([]); }} aria-label="반">
+        <select className={a.select} value={classId} onChange={(e) => setClassId(Number(e.target.value))} aria-label="반">
           {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       )}
@@ -121,13 +116,12 @@ export function AlbumUpload({
           style={{ boxShadow: "none", padding: 0 }}
           onSubmit={(e) => {
             e.preventDefault();
-            const r = [!photos.length && "올릴 사진을 골라 주세요.", !picked.length && "사진에 누가 나왔는지 골라 주세요. 아이가 안 나왔으면 ‘아이가 나오지 않았어요’를 눌러 주세요.", blocked && "사진 공개에 동의하지 않은 아이는 올릴 수 없어요. 기관 관리에서 동의를 확인해 주세요."].filter(Boolean) as string[];
+            const r = [!photos.length && "올릴 사진을 골라 주세요."].filter(Boolean) as string[];
             if (r.length) return setNeed(r);
             const fd = new FormData();
             fd.set("classId", String(classId));
             fd.set("caption", caption);
             photos.forEach((p) => fd.append("photos", p));
-            picked.forEach((k) => fd.append("kids", k));
             startTransition(() => photoAction(fd));
             setPhotos([]);
           }}
@@ -140,7 +134,6 @@ export function AlbumUpload({
             setPhotos((x) => [...x, ...add].slice(0, 10));
           }} />
           {photos.length > 0 && <p className={a.muted}>{photos.length}장 골랐어요(최대 10장) · <button type="button" className={a.multiLink} style={{ display: "inline" }} onClick={() => setPhotos([])}>다시 고르기</button></p>}
-          <KidPicker kids={kids} picked={picked} setPicked={setPicked} allowNoKids />
           <input className={a.input} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder="설명 (선택)" />
           {pState?.error && <p className={a.err}>{pState.error}</p>}
           {pState?.ok && <p className={a.ok}>{pState.ok}</p>}
@@ -177,13 +170,12 @@ export function AlbumUpload({
             }} />
           </label>
           {video && <p className={a.muted}>{video.file.name} · {(video.file.size / MB).toFixed(1)}MB · {Math.round(video.seconds)}초</p>}
-          <KidPicker kids={kids} picked={picked} setPicked={setPicked} what="영상" allowNoKids />
           <input className={a.input} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder="설명 (선택)" />
           {progress !== null && <span className={a.progress}><i style={{ width: `${progress}%` }} /></span>}
           {msg?.error && <p className={a.err}>{msg.error}</p>}
           {msg?.ok && <p className={a.ok}>{msg.ok}</p>}
           <button type="button" className={a.btn} disabled={progress !== null} onClick={() => {
-            const r = [!video && "올릴 동영상을 골라 주세요.", !picked.length && "영상에 누가 나왔는지 골라 주세요. 아이가 안 나왔으면 ‘아이가 나오지 않았어요’를 눌러 주세요.", blocked && "사진 공개에 동의하지 않은 아이는 올릴 수 없어요. 기관 관리에서 동의를 확인해 주세요."].filter(Boolean) as string[];
+            const r = [!video && "올릴 동영상을 골라 주세요."].filter(Boolean) as string[];
             if (r.length) setNeed(r);
             else uploadVideo();
           }}>

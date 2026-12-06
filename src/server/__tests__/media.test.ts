@@ -113,6 +113,6 @@ describe("아이가 나오지 않은 사진", () => {
     const c = await o.createClass(db2, "owner", org, "햇살반");
     expect(await checkKids(db2, c, [NO_KIDS])).toEqual([]);
     await expect(checkKids(db2, c, [NO_KIDS, "가짜아이"])).rejects.toThrow("함께 고를 수 없어요");
-    await expect(checkKids(db2, c, [])).rejects.toThrow("골라 주세요");
+    expect(await checkKids(db2, c, [])).toEqual([]);
   });
 });

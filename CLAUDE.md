@@ -7,4 +7,4 @@
 - 디자인은 「다정한 알림장」 컨셉(청록·민트), 일러스트는 `public/illust`.
 - 사진 고르기는 어느 화면이든 `src/features/PhotoFileInput`(accept="image/*", 버튼에서 ref.click())만 쓴다. 따로 input을 만들면 휴대폰에서 갤러리가 빠질 수 있다.
 - 버튼을 조건 미충족으로 꺼 두지 않는다(진행 중일 때만 끔). 눌렀을 때 `src/features/NeedDialog`로 부족한 점을 알려 준다.
-- 사진·영상에 나온 아이 고르기는 `src/features/KidPicker`만 쓴다(동의한 아이만 선택, 미동의 아이는 잠금 표시와 이유 안내).
+- 앨범(사진·영상)은 아이 고르기 없이 올린다(사용자 결정 2026-12-06). 알림장 사진의 아이 고르기는 `src/features/KidPicker`를 쓴다.
