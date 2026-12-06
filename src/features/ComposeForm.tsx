@@ -64,6 +64,7 @@ export function ComposeForm({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const multiRef = useRef<HTMLInputElement>(null);
 
   // 화면을 떠날 때만 임시 주소를 정리한다(사진을 더 넣을 때 앞 사진이 사라지지 않게)
   const urlsRef = useRef<string[]>([]);
@@ -218,7 +219,11 @@ export function ComposeForm({
             </button>
           )}
         </div>
-        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => addFiles(e.target.files)} />
+        <input ref={multiRef} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+        {photos.length < MAX_PHOTOS && (
+          <button type="button" className={s.multiLink} onClick={() => multiRef.current?.click()}>여러 장 한 번에 고르기(파일에서)</button>
+        )}
         {photoError && <p className={s.error}>{photoError}</p>}
       </div>
 

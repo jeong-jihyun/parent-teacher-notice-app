@@ -321,3 +321,4 @@
 .fileBar span { display: block; height: 100%; background: var(--teal); transition: width .2s; }
 .fileRemove { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--navy); color: #fff; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
 .fileAdd { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px dashed #9fc7cf; background: #f2fafc; color: #3b7f8f; font: 700 14px var(--font); cursor: pointer; }
+.multiLink { background: none; border: 0; padding: 6px 0 0; color: var(--teal-strong); font: 600 13px var(--font); text-decoration: underline; cursor: pointer; }

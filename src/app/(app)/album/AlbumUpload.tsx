@@ -145,14 +145,24 @@ export function AlbumUpload({
           }}
         >
           <label className={`${a.btn} ${a.ghost}`} style={{ display: "grid", placeItems: "center" }}>
-            사진 고르기 (최대 10장)
-            <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
-              const fs = Array.from(e.target.files ?? []).slice(0, 10);
+            갤러리에서 사진 고르기 {photos.length > 0 ? `(+1장 더)` : ""}
+            <input type="file" accept="image/*" hidden onChange={async (e) => {
+              const fs = Array.from(e.target.files ?? []);
               e.target.value = "";
-              setPhotos(await Promise.all(fs.map((f) => shrink(f).catch(() => f))));
+              const add = await Promise.all(fs.map((f) => shrink(f).catch(() => f)));
+              setPhotos((x) => [...x, ...add].slice(0, 10));
             }} />
           </label>
-          {photos.length > 0 && <p className={a.muted}>{photos.length}장 골랐어요</p>}
+          <label className={a.multiLink}>
+            여러 장 한 번에 고르기(파일에서)
+            <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+              const fs = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              const add = await Promise.all(fs.map((f) => shrink(f).catch(() => f)));
+              setPhotos((x) => [...x, ...add].slice(0, 10));
+            }} />
+          </label>
+          {photos.length > 0 && <p className={a.muted}>{photos.length}장 골랐어요(최대 10장) · <button type="button" className={a.multiLink} style={{ display: "inline" }} onClick={() => setPhotos([])}>다시 고르기</button></p>}
           <KidPicker kids={kids} picked={picked} setPicked={setPicked} />
           <input className={a.input} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} placeholder="설명 (선택)" />
           {pState?.error && <p className={a.err}>{pState.error}</p>}
