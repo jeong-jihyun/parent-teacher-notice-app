@@ -11,7 +11,7 @@ export const metadata = { title: "로그인 · 다정한 알림장" };
 async function Buttons({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   await connection();
   const sp = await searchParams;
-  const next = typeof sp.next === "string" && sp.next.startsWith("/") ? sp.next : "/start";
+  const next = typeof sp.next === "string" && sp.next.startsWith("/") ? sp.next : "/";
   const list = enabledProviders();
   return (
     <>

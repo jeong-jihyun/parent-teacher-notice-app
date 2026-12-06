@@ -10,7 +10,7 @@ import { normEmail, requestEmailCode, resetPasswordWithCode, signUpWithCode } fr
 import { sendEmail } from "@/server/send";
 import { emailCodeMail } from "@/server/send/templates";
 
-const safeNext = (v: FormDataEntryValue | null) => (typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : "/start");
+const safeNext = (v: FormDataEntryValue | null) => (typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : "/");
 const fail = (path: string, msg: string): never => redirect(`${path}?err=${encodeURIComponent(msg)}`);
 const COOKIE = { path: "/", httpOnly: true, secure: true, sameSite: "lax" as const, maxAge: 15 * 60 };
 
@@ -55,7 +55,7 @@ export async function signupFinish(formData: FormData) {
   }
   c.delete("signup_email");
   c.delete("signup_name");
-  await signIn("password", { email, password: pw, redirectTo: "/start" });
+  await signIn("password", { email, password: pw, redirectTo: "/" });
 }
 
 export async function resetSendCode(formData: FormData) {
@@ -83,5 +83,5 @@ export async function resetFinish(formData: FormData) {
     throw e;
   }
   c.delete("reset_email");
-  await signIn("password", { email, password: pw, redirectTo: "/start" });
+  await signIn("password", { email, password: pw, redirectTo: "/" });
 }

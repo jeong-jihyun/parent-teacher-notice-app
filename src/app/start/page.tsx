@@ -56,7 +56,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/start">["searc
       <p className={p.muted}>로그인한 계정: {u.email ?? "이메일 정보 없음(카카오 로그인은 이메일을 받지 않아요)"}</p>
       {ok && <p className={p.msg}>{ok}</p>}
       {err && <p className={p.err}>{err}</p>}
-      {!m.isOperator && <OperatorVerify open={sp.verify === "1"} />}
+      {!m.isOperator && (ctxs.length === 0 || sp.verify === "1") && <OperatorVerify open={sp.verify === "1"} />}
       {m.isOperator && (
         <>
           <h2 className={p.h2} style={{ marginTop: 8 }}>최고관리자 메뉴</h2>
