@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { CURRENT_STAGE, STAGES, progress } from "@/lib/stages";
 import styles from "./StageBoard.module.css";
+import { ViewportBadge } from "./ViewportBadge";
 
-/** 진행 현황: 휴대폰은 목록 1단(누르면 펼침), 600px 이상은 목록 + 상세 2단 */
+/** 진행 현황: 휴대폰은 목록 1단(누르면 펼침), 520px 이상은 목록 + 상세 2단 */
 export function StageBoard() {
   const [selected, setSelected] = useState(CURRENT_STAGE);
   const p = progress();
@@ -52,6 +53,9 @@ export function StageBoard() {
         </ol>
 
         <p className={styles.note}>실제 문자·푸시 발송은 하지 않습니다. 화면의 이름·데이터는 모두 가짜입니다.</p>
+        <p className={styles.note}>
+          <ViewportBadge />
+        </p>
       </section>
 
       <section id="stage-detail" className={styles.detailPane} aria-live="polite" aria-label="단계 상세">

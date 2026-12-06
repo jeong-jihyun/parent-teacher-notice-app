@@ -11,8 +11,8 @@ const TABS = [
 
 /**
  * 앱 공통 틀.
- * - 600px 미만(휴대폰·폴드 접은 화면): 하단 탭
- * - 600px 이상(폴드 펼친 화면·태블릿·데스크톱): 왼쪽 세로 메뉴
+ * - 520px 미만(휴대폰·폴드 접은 화면): 하단 탭
+ * - 520px 이상(폴드 펼친 화면·태블릿·데스크톱): 왼쪽 세로 메뉴
  */
 export function AppShell({ active = "home", children }: { active?: string; children: ReactNode }) {
   return (

@@ -59,7 +59,7 @@
 }
 
 /* 폴드 펼친 화면·태블릿·데스크톱: 왼쪽 세로 메뉴 */
-@media (min-width: 600px) {
+@media (min-width: 520px) {
   .shell {
     flex-direction: row;
     background: var(--color-canvas);
@@ -71,7 +71,7 @@
     top: 0;
     bottom: auto;
     height: 100dvh;
-    width: 88px;
+    width: 76px;
     flex-shrink: 0;
     border-top: 0;
     border-right: 1px solid var(--color-line);
