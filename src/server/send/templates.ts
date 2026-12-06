@@ -59,6 +59,23 @@ export function verifyMail(code: string): Mail {
   };
 }
 
+/** 가입·비밀번호 재설정 인증번호 메일 */
+export function emailCodeMail(purpose: "signup" | "reset", code: string): Mail {
+  const what = purpose === "signup" ? "가입" : "비밀번호 다시 정하기";
+  const content = `
+    <p style="margin:0 0 18px;">${what}을 위한 인증번호예요. 화면에 아래 6자리를 넣어 주세요.</p>
+    <div style="background:${C.mint};border:1.5px dashed ${C.teal};border-radius:16px;padding:18px 12px;text-align:center;">
+      <div style="font:600 12px 'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:${C.tealStrong};letter-spacing:1px;">인증번호</div>
+      <div style="margin-top:6px;font:800 34px/1.2 'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:8px;color:${C.navy};">${esc(code)}</div>
+    </div>
+    <p style="margin:16px 0 0;font-size:13px;color:${C.muted};">⏱ 10분 동안만 쓸 수 있어요.</p>`;
+  return {
+    subject: `[다정한 알림장] ${what} 인증번호 ${code}`,
+    html: mailLayout({ preheader: `${what} 인증번호 ${code}`, heading: `${what} 인증번호`, content, footnote: "본인이 요청하지 않았다면 이 메일을 무시해 주세요." }),
+    text: `[다정한 알림장] ${what} 인증번호: ${code}\n10분 안에 입력해 주세요.\n본인이 요청하지 않았다면 무시해 주세요.`,
+  };
+}
+
 /** 알림장 도착 안내 메일(보호자용, 실제 발송은 아직 하지 않음 — 발송 함수를 꽂을 때 사용) */
 export function noticeMail(o: { orgName: string; className: string; title: string; preview: string; link: string; important?: boolean }): Mail {
   const content = `

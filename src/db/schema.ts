@@ -20,6 +20,10 @@ export const users = pgTable("users", {
   isOperator: boolean("is_operator").notNull().default(false),
   /** 프로필 사진(비공개 저장소 열쇠, 위치정보 제거·정사각 400px) */
   photoKey: text("photo_key"),
+  /** 메일+비밀번호 로그인(scrypt 해시). SNS로만 쓰는 계정은 비어 있다 */
+  passwordHash: text("password_hash"),
+  failedLogins: integer("failed_logins").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true, mode: "string" }),
   createdAt: now(),
 });
 
@@ -220,4 +224,20 @@ export const operatorCodes = pgTable(
     createdAt: now(),
   },
   (t) => [index("operator_codes_user").on(t.userId, t.createdAt)],
+);
+
+/** 메일 확인 코드(가입·비밀번호 재설정). 코드는 해시만 저장한다. */
+export const emailCodes = pgTable(
+  "email_codes",
+  {
+    id: serial().primaryKey(),
+    email: text().notNull(),
+    purpose: text().$type<"signup" | "reset">().notNull(),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer().notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true, mode: "string" }),
+    createdAt: now(),
+  },
+  (t) => [index("email_codes_email").on(t.email, t.purpose, t.createdAt)],
 );

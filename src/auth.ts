@@ -3,6 +3,8 @@ import type { Provider } from "next-auth/providers";
 import Google from "next-auth/providers/google";
 import Kakao from "next-auth/providers/kakao";
 import Naver from "next-auth/providers/naver";
+import Credentials from "next-auth/providers/credentials";
+import { loginWithPassword } from "@/server/password";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -18,7 +20,15 @@ export function enabledProviders(): { id: string; name: string }[] {
 }
 
 function providers(): Provider[] {
-  const p: Provider[] = [];
+  const p: Provider[] = [
+    // 메일+비밀번호(가입은 /signup에서 메일 인증번호로)
+    Credentials({
+      id: "password",
+      name: "메일",
+      credentials: { email: {}, password: {} },
+      authorize: async (c) => loginWithPassword(getDb(), String(c?.email ?? ""), String(c?.password ?? "")),
+    }),
+  ];
   if (process.env.AUTH_KAKAO_ID) p.push(Kakao);
   if (process.env.AUTH_NAVER_ID) p.push(Naver);
   if (process.env.AUTH_GOOGLE_ID) p.push(Google);
@@ -35,12 +45,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth((): NextAuthConfig =
       verificationTokensTable: schema.verificationTokens,
     }),
     providers: providers(),
-    session: { strategy: "database" },
+    // 비밀번호 로그인(Credentials)은 토큰 세션만 지원하므로 토큰 세션을 쓴다(계정 정보는 그대로 DB에 저장).
+    session: { strategy: "jwt", maxAge: 30 * 24 * 3600 },
     pages: { signIn: "/login" },
     trustHost: true,
     callbacks: {
-      session({ session, user }) {
-        session.user.id = user.id;
+      jwt({ token, user }) {
+        if (user?.id) token.sub = user.id;
+        return token;
+      },
+      session({ session, token }) {
+        if (token.sub) session.user.id = token.sub;
         return session;
       },
     },

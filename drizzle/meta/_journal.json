@@ -43,6 +43,13 @@
       "when": 1796550019867,
       "tag": "0005_notice_updated_at",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796550317065,
+      "tag": "0006_email_password",
+      "breakpoints": true
     }
   ]
 }
