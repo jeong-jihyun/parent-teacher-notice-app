@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   addChild, addChildrenBulk, addCoAdmin, adminOverview, createClass, createInvite, KIND_LABEL,
+  registerGuardianByEmail, registerTeacherByEmail,
   setConsent, setFeatures, setTeacherClass, transferOwner,
 } from "@/server/orgs";
 import { requireViewer } from "@/server/viewer";
@@ -31,6 +33,16 @@ async function act(formData: FormData) {
       case "class": await createClass(db, v.userId, org, str("name")); msg = "반을 만들었어요"; break;
       case "teacherInvite": msg = `선생님 초대 코드: ${await createInvite(db, v.userId, org, "teacher")}`; break;
       case "guardianInvite": msg = `보호자 초대 코드: ${await createInvite(db, v.userId, org, "guardian", num("childId"))}`; break;
+      case "teacherEmail": {
+        const r = await registerTeacherByEmail(db, v.userId, org, str("email"), str("name"));
+        msg = r === "joined" ? "선생님을 등록했어요. 이제 담당 반을 체크해 주세요." : "선생님을 등록했어요. 그 이메일로 로그인하면 자동으로 들어옵니다.";
+        break;
+      }
+      case "guardianEmail": {
+        const r = await registerGuardianByEmail(db, v.userId, org, num("childId"), str("email"));
+        msg = r === "joined" ? "보호자를 연결했어요." : "보호자를 등록했어요. 그 이메일로 로그인하면 자동으로 연결됩니다.";
+        break;
+      }
       case "assign": await setTeacherClass(db, v.userId, org, str("teacher"), num("classId"), str("on") === "1"); msg = "반 배정을 바꿨어요"; break;
       case "child": await addChild(db, v.userId, org, num("classId"), str("name"), str("title") || "보호자", str("ok") === "1"); msg = "아이를 명단에 넣었어요"; break;
       case "bulk": msg = `${await addChildrenBulk(db, v.userId, org, num("classId"), str("text"))}명을 명단에 넣었어요`; break;
@@ -60,12 +72,18 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
   const o = await adminOverview(v.db, v.userId, v.orgId);
   const { ok, err } = flash(await searchParams);
   const className = (id: number) => o.classes.find((c) => c.id === id)?.name ?? "";
-  const childInvite = new Map(o.openInvites.filter((i) => i.kind === "guardian").map((i) => [i.childId, i.code]));
-  const teacherCodes = o.openInvites.filter((i) => i.kind === "teacher");
+  const childInvite = new Map(o.openInvites.filter((i) => i.kind === "guardian" && !i.email).map((i) => [i.childId, i.code]));
+  const childEmail = new Map(o.openInvites.filter((i) => i.kind === "guardian" && i.email).map((i) => [i.childId, i.email]));
+  const teacherCodes = o.openInvites.filter((i) => i.kind === "teacher" && !i.email);
+  const pendingTeachers = o.openInvites.filter((i) => i.kind === "teacher" && i.email);
   const f = o.org.features;
   return (
     <>
-      <p className={p.muted}>{o.org.name} · {KIND_LABEL[o.org.kind]} · {o.me.isOwner ? "대표 관리자" : "관리자"}</p>
+      <p className={p.row} style={{ justifyContent: "space-between" }}>
+        <span className={p.muted}>{o.org.name} · {KIND_LABEL[o.org.kind]} · {v.isOperator ? "최고관리자" : o.me.isOwner ? "대표 관리자" : "관리자"}</span>
+        {v.isOperator && <Link className={p.back} href="/operator">← 최고관리자 화면</Link>}
+      </p>
+      <p className={p.muted}>순서: ① 반 만들기 → ② 선생님 등록·담당 반 체크 → ③ 원아 넣기·보호자 등록 → 홈에서 알림장 쓰기</p>
       {ok && <p className={p.msg} role="status">{ok}</p>}
       {err && <p className={p.err} role="alert">{err}</p>}
 
@@ -89,14 +107,29 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
 
         <section className={p.card}>
           <h2 className={p.h2}>② 선생님</h2>
-          <p className={p.muted}>코드를 만들어 선생님께 전해 주세요. 선생님이 로그인 후 코드를 넣으면 여기에 나타나고, 담당 반을 체크하면 그 반에 알림장을 쓸 수 있어요.</p>
-          <Op op="teacherInvite"><button className={`${p.btn} ${p.ghost}`}>선생님 초대 코드 만들기</button></Op>
-          {teacherCodes.length > 0 && (
-            <p className={p.row}>
-              {teacherCodes.map((c) => <span key={c.code} className={p.codeBox}>{c.code}</span>)}
-              <span className={p.muted}>(14일 동안 한 번 쓸 수 있어요)</span>
-            </p>
+          <p className={p.muted}>선생님의 이름과 로그인에 쓸 이메일(카카오·네이버·구글 계정 이메일)을 등록하세요. 그 이메일로 로그인하면 자동으로 이 기관 선생님이 됩니다. 담당 반을 체크하면 그 반에 알림장을 쓸 수 있어요.</p>
+          <Op op="teacherEmail">
+            <input className={p.input} name="name" placeholder="선생님 이름" maxLength={20} required />
+            <input className={p.input} name="email" type="email" placeholder="로그인 이메일" required />
+            <button className={p.btn}>선생님 등록</button>
+          </Op>
+          {pendingTeachers.length > 0 && (
+            <ul className={p.list}>
+              {pendingTeachers.map((i) => (
+                <li key={i.code}><span className={p.grow}>{i.displayName} 선생님 <span className={p.muted}>{i.email}</span></span><span className={`${p.tag} ${p.tagWarn}`}>첫 로그인 대기</span></li>
+              ))}
+            </ul>
           )}
+          <details>
+            <summary>이메일을 모를 때: 초대 코드로 초대</summary>
+            <Op op="teacherInvite"><button className={`${p.btn} ${p.ghost}`} style={{ marginTop: 8 }}>선생님 초대 코드 만들기</button></Op>
+            {teacherCodes.length > 0 && (
+              <p className={p.row}>
+                {teacherCodes.map((c) => <span key={c.code} className={p.codeBox}>{c.code}</span>)}
+                <span className={p.muted}>(14일 동안 한 번 쓸 수 있어요)</span>
+              </p>
+            )}
+          </details>
           <ul className={p.list}>
             {o.teachers.map((tch) => (
               <li key={tch.userId}>
@@ -119,7 +152,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
         </section>
 
         <section className={p.card} style={{ gridColumn: "1 / -1" }}>
-          <h2 className={p.h2}>③ 원아 명단 · 보호자 초대 · 사진 동의</h2>
+          <h2 className={p.h2}>③ 원아(학생) 명단 · 보호자 등록 · 사진 동의</h2>
           {o.classes.length ? (
             <>
               <Op op="child">
@@ -144,13 +177,24 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
                     <span className={p.grow}>{k.name} <span className={p.muted}>{className(k.classId)} · {k.guardianTitle}</span></span>
                     {k.linked ? (
                       <span className={p.tag}>보호자 연결됨</span>
-                    ) : childInvite.get(k.id) ? (
-                      <span className={p.codeBox}>{childInvite.get(k.id)}</span>
+                    ) : childEmail.get(k.id) ? (
+                      <span className={`${p.tag} ${p.tagWarn}`}>{childEmail.get(k.id)} 첫 로그인 대기</span>
                     ) : (
-                      <Op op="guardianInvite">
-                        <input type="hidden" name="childId" value={k.id} />
-                        <button className={`${p.btn} ${p.small} ${p.ghost}`}>보호자 코드</button>
-                      </Op>
+                      <>
+                        <Op op="guardianEmail">
+                          <input type="hidden" name="childId" value={k.id} />
+                          <input className={`${p.input} ${p.small}`} style={{ height: 34, flexBasis: 180 }} name="email" type="email" placeholder="보호자 로그인 이메일" required />
+                          <button className={`${p.btn} ${p.small}`}>보호자 등록</button>
+                        </Op>
+                        {childInvite.get(k.id) ? (
+                          <span className={p.codeBox}>{childInvite.get(k.id)}</span>
+                        ) : (
+                          <Op op="guardianInvite">
+                            <input type="hidden" name="childId" value={k.id} />
+                            <button className={`${p.btn} ${p.small} ${p.ghost}`}>코드로</button>
+                          </Op>
+                        )}
+                      </>
                     )}
                     <Op op="consent">
                       <input type="hidden" name="childId" value={k.id} />

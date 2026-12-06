@@ -8,6 +8,7 @@ import { applyOrg, getMembership, KIND_LABEL, redeemInvite } from "@/server/orgs
 import { contextsOf, getUser } from "@/server/viewer";
 import { flash, run } from "@/server/form";
 import { Logo } from "@/ui/Logo";
+import { OperatorPanel } from "@/features/OperatorPanel";
 import p from "@/ui/panel.module.css";
 
 export const metadata = { title: "시작하기 · 다정한 알림장" };
@@ -49,9 +50,12 @@ async function Body({ searchParams }: { searchParams: PageProps<"/start">["searc
       {ok && <p className={p.msg}>{ok}</p>}
       {err && <p className={p.err}>{err}</p>}
       {m.isOperator && (
-        <p className={p.msg}>
-          이 계정은 서비스 운영자예요. <Link href="/operator">기관 신청 승인 화면</Link>
-        </p>
+        <>
+          <h2 className={p.h2} style={{ marginTop: 8 }}>최고관리자 메뉴</h2>
+          <p className={p.muted}>순서: 기관을 승인하거나 직접 등록 → ‘관리하기’ → 반 만들기 → 선생님·원아·보호자 등록 → 알림장 쓰기</p>
+          <OperatorPanel backTo="/start" />
+          <h2 className={p.h2} style={{ marginTop: 8 }}>다른 기관에 초대받았다면</h2>
+        </>
       )}
 
       <div className={p.grid}>
@@ -65,7 +69,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/start">["searc
           </form>
         </section>
 
-        <section className={p.card}>
+        {!m.isOperator && <section className={p.card}>
           <h2 className={p.h2}>우리 기관을 등록할래요</h2>
           <p className={p.muted}>원장·교장 등 기관 대표가 신청해 주세요. 운영자가 확인한 뒤 승인하면 반을 만들고 선생님·보호자를 초대할 수 있어요.</p>
           <form action={apply} className={p.grid} style={{ gridTemplateColumns: "1fr" }}>
@@ -87,7 +91,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/start">["searc
               ))}
             </ul>
           )}
-        </section>
+        </section>}
       </div>
     </>
   );

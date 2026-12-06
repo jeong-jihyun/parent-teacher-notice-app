@@ -94,3 +94,35 @@ describe("공동 관리자·소유권", () => {
     expect((await o.getMembership(db, "owner")).admin[0].isOwner).toBe(false);
   });
 });
+
+describe("최고관리자·직접 등록", () => {
+  it("최고관리자 이메일과 맞춰 운영자 표시가 바뀐다", async () => {
+    const list = ["boss@example.test"];
+    expect(await o.syncOperator(db, "stranger", "boss@example.test", list)).toBe(true);
+    expect(await o.syncOperator(db, "op", "op@example.test", list)).toBe(false);
+  });
+  it("최고관리자는 기관을 바로 등록하고, 신청 없이 모든 기관을 관리할 수 있다", async () => {
+    const id = await o.createOrgDirect(db, "op", "새누리어린이집", "daycare", "owner2@example.test");
+    const cls = await o.createClass(db, "op", id, "꽃님반");
+    expect(await o.canWriteClass(db, "op", cls)).toBe(true);
+    expect((await o.getMembership(db, "op")).admin.map((a) => a.orgId)).toContain(id);
+    await expect(o.createOrgDirect(db, "owner", "x기관", "daycare")).rejects.toThrow("운영자만");
+    // 대표 이메일로 로그인하면 대표 관리자
+    await addUser(db, "owner2");
+    expect(await o.claimEmailInvites(db, "owner2", "Owner2@example.test")).toBe(1);
+    expect((await o.getMembership(db, "owner2")).admin[0]).toMatchObject({ orgId: id, isOwner: true });
+  });
+  it("선생님·보호자를 이메일로 미리 등록하면 첫 로그인 때 자동 연결된다", async () => {
+    expect(await o.registerTeacherByEmail(db, "owner", orgId, "t2@example.test", "김선생")).toBe("pending");
+    const c = await o.addChild(db, "owner", orgId, classA, "가짜아이");
+    expect(await o.registerGuardianByEmail(db, "owner", orgId, c, "p2@example.test")).toBe("pending");
+    await addUser(db, "t2");
+    await addUser(db, "p2");
+    await o.claimEmailInvites(db, "t2", "t2@example.test");
+    await o.claimEmailInvites(db, "p2", "p2@example.test");
+    expect((await o.getMembership(db, "t2")).teacher[0].orgId).toBe(orgId);
+    expect((await o.getMembership(db, "p2")).guardian[0].childId).toBe(c);
+    // 이미 가입한 사람은 바로 연결
+    expect(await o.registerTeacherByEmail(db, "owner", orgId, "stranger@example.test", "이선생")).toBe("joined");
+  });
+});

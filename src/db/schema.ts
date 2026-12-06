@@ -119,16 +119,20 @@ export const invites = pgTable(
   "invites",
   {
     code: text().primaryKey(),
-    kind: text().$type<"teacher" | "guardian">().notNull(),
+    kind: text().$type<"teacher" | "guardian" | "owner">().notNull(),
     orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
     childId: integer("child_id"),
     createdBy: text("created_by").notNull().references(() => users.id),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
     usedBy: text("used_by").references(() => users.id),
     usedAt: timestamp("used_at", { withTimezone: true, mode: "string" }),
+    /** 직접 등록: 이 이메일로 로그인하면 자동으로 연결된다(소문자) */
+    email: text(),
+    /** 직접 등록한 선생님의 표시 이름 */
+    displayName: text("display_name"),
     createdAt: now(),
   },
-  (t) => [index("invites_org").on(t.orgId)],
+  (t) => [index("invites_org").on(t.orgId), index("invites_email").on(t.email)],
 );
 
 // ===== 원아·보호자 =====

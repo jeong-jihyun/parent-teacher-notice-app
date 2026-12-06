@@ -6,6 +6,7 @@ import Naver from "next-auth/providers/naver";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { claimEmailInvites, operatorEmails, syncOperator } from "@/server/orgs";
 
 /** 키가 들어 있는 SNS만 켠다. 키가 없으면 로그인 화면에서 버튼이 빠진다. */
 export function enabledProviders(): { id: string; name: string }[] {
@@ -44,9 +45,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth((): NextAuthConfig =
       },
     },
     events: {
-      /** 첫 로그인 계정을 운영자로 지정한다(운영자가 아직 없을 때만). */
-      async createUser({ user }) {
+      /** 로그인할 때: 최고관리자 이메일 목록과 맞추고, 이 이메일로 미리 등록된 자리(기관·선생님·보호자)를 연결한다. */
+      async signIn({ user }) {
         if (!user.id) return;
+        if (operatorEmails().length) await syncOperator(db, user.id, user.email);
+        await claimEmailInvites(db, user.id, user.email);
+      },
+      /** 최고관리자 이메일이 설정되지 않았을 때만: 첫 로그인 계정을 운영자로 지정한다. */
+      async createUser({ user }) {
+        if (!user.id || operatorEmails().length) return;
         const existing = await db
           .select({ id: schema.users.id })
           .from(schema.users)

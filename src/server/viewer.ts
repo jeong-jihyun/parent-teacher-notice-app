@@ -7,7 +7,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { getDb, type Db } from "@/db";
 import * as t from "@/db/schema";
-import { getMembership, type Membership } from "./orgs";
+import { claimEmailInvites, getMembership, operatorEmails, syncOperator, type Membership } from "./orgs";
 import { DrizzleRepo } from "./drizzle-repo";
 import { BlobPhotoStore } from "./blob-store";
 
@@ -45,7 +45,11 @@ export const getUser = cache(async () => {
   await connection();
   const s = await auth();
   if (!s?.user?.id) return null;
-  return { id: s.user.id, name: s.user.name ?? "사용자" };
+  const db = getDb();
+  // 로그인 이후에 등록된 자리·권한도 바로 반영한다.
+  if (operatorEmails().length) await syncOperator(db, s.user.id, s.user.email);
+  await claimEmailInvites(db, s.user.id, s.user.email);
+  return { id: s.user.id, name: s.user.name ?? "사용자", email: s.user.email ?? null };
 });
 
 export const getViewer = cache(async (): Promise<Viewer | null> => {

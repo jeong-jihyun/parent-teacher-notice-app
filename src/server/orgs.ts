@@ -27,6 +27,23 @@ export function newCode(len = 8) {
   return s;
 }
 
+/** 최고관리자(운영자) 이메일: 환경변수 OPERATOR_EMAILS(쉼표 구분) */
+export function operatorEmails(): string[] {
+  return (process.env.OPERATOR_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+}
+
+/** 로그인할 때마다 운영자 표시를 이메일 목록과 맞춘다. */
+export async function syncOperator(db: Db, userId: string, email: string | null | undefined, list = operatorEmails()) {
+  const isOp = !!email && list.includes(email.toLowerCase());
+  if ((await isOperatorUser(db, userId)) !== isOp) await db.update(t.users).set({ isOperator: isOp }).where(eq(t.users.id, userId));
+  return isOp;
+}
+
+async function isOperatorUser(db: Db, userId: string) {
+  const [u] = await db.select({ op: t.users.isOperator }).from(t.users).where(eq(t.users.id, userId));
+  return !!u?.op;
+}
+
 export type Membership = {
   isOperator: boolean;
   admin: { orgId: number; orgName: string; isOwner: boolean; status: t.OrgStatus }[];
@@ -61,9 +78,15 @@ export async function getMembership(db: Db, userId: string): Promise<Membership>
     .select({ orgId: t.orgs.id, orgName: t.orgs.name, status: t.orgs.status })
     .from(t.orgs)
     .where(and(eq(t.orgs.requestedBy, userId), inArray(t.orgs.status, ["pending", "rejected"])));
+  let adminList = admin.filter((a) => a.status === "active");
+  if (u?.op) {
+    const all = await db.select({ orgId: t.orgs.id, orgName: t.orgs.name, status: t.orgs.status }).from(t.orgs).where(eq(t.orgs.status, "active")).orderBy(t.orgs.id);
+    const mine = new Set(adminList.map((a) => a.orgId));
+    adminList = [...adminList, ...all.filter((o) => !mine.has(o.orgId)).map((o) => ({ ...o, isOwner: true }))];
+  }
   return {
     isOperator: !!u?.op,
-    admin: admin.filter((a) => a.status === "active"),
+    admin: adminList,
     teacher: teacherOrgs.map((o) => ({ ...o, classIds: myClasses.filter((c) => c.orgId === o.orgId).map((c) => c.classId) })),
     guardian,
     pending,
@@ -120,7 +143,13 @@ export async function assertAdmin(db: Db, userId: string, orgId: number) {
     .from(t.orgAdmins)
     .innerJoin(t.orgs, eq(t.orgs.id, t.orgAdmins.orgId))
     .where(and(eq(t.orgAdmins.orgId, orgId), eq(t.orgAdmins.userId, userId), eq(t.orgs.status, "active")));
-  if (!r) throw new RuleError("이 기관의 관리자만 할 수 있어요");
+  if (!r) {
+    if (await isOperatorUser(db, userId)) {
+      const [o] = await db.select({ id: t.orgs.id }).from(t.orgs).where(and(eq(t.orgs.id, orgId), eq(t.orgs.status, "active")));
+      if (o) return { isOwner: true };
+    }
+    throw new RuleError("이 기관의 관리자만 할 수 있어요");
+  }
   return { isOwner: r.owner };
 }
 
@@ -129,7 +158,7 @@ export async function canWriteClass(db: Db, userId: string, classId: number) {
   const [c] = await db.select({ orgId: t.classes.orgId }).from(t.classes).where(eq(t.classes.id, classId));
   if (!c) return false;
   const adm = await db.select().from(t.orgAdmins).where(and(eq(t.orgAdmins.orgId, c.orgId), eq(t.orgAdmins.userId, userId)));
-  if (adm.length) return true;
+  if (adm.length || (await isOperatorUser(db, userId))) return true;
   const ct = await db.select().from(t.classTeachers).where(and(eq(t.classTeachers.classId, classId), eq(t.classTeachers.userId, userId)));
   return ct.length > 0;
 }
@@ -137,7 +166,7 @@ export async function canWriteClass(db: Db, userId: string, classId: number) {
 /** 읽기 권한: 관리자·선생님은 기관 전체 */
 export async function isStaff(db: Db, userId: string, orgId: number) {
   const a = await db.select().from(t.orgAdmins).where(and(eq(t.orgAdmins.orgId, orgId), eq(t.orgAdmins.userId, userId)));
-  if (a.length) return true;
+  if (a.length || (await isOperatorUser(db, userId))) return true;
   const b = await db.select().from(t.orgTeachers).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, userId)));
   return b.length > 0;
 }
@@ -233,8 +262,10 @@ export async function redeemInvite(db: Db, userId: string, rawCode: string, disp
   const [org] = await db.select().from(t.orgs).where(eq(t.orgs.id, inv.orgId));
   if (!org || org.status !== "active") throw new RuleError("아직 이용할 수 없는 기관이에요");
   return db.transaction(async (tx) => {
-    if (inv.kind === "teacher") {
-      const name = displayName.trim();
+    if (inv.kind === "owner") {
+      await tx.insert(t.orgAdmins).values({ orgId: inv.orgId, userId, isOwner: true, title: "원장" }).onConflictDoNothing();
+    } else if (inv.kind === "teacher") {
+      const name = displayName.trim() || inv.displayName || "";
       if (!name || name.length > 20) throw new RuleError("선생님 이름을 1~20자로 적어 주세요");
       await tx.insert(t.orgTeachers).values({ orgId: inv.orgId, userId, displayName: name }).onConflictDoNothing();
     } else {
@@ -294,7 +325,7 @@ export async function adminOverview(db: Db, by: string, orgId: number) {
     .where(and(eq(t.children.orgId, orgId), eq(t.children.active, true)))
     .orderBy(t.children.classId, t.children.name);
   const openInvites = await db
-    .select({ code: t.invites.code, kind: t.invites.kind, childId: t.invites.childId, expiresAt: t.invites.expiresAt })
+    .select({ code: t.invites.code, kind: t.invites.kind, childId: t.invites.childId, expiresAt: t.invites.expiresAt, email: t.invites.email, displayName: t.invites.displayName })
     .from(t.invites)
     .where(and(eq(t.invites.orgId, orgId), isNull(t.invites.usedBy), gt(t.invites.expiresAt, new Date().toISOString())))
     .orderBy(t.invites.createdAt);
@@ -323,6 +354,89 @@ export async function addChildrenBulk(db: Db, by: string, orgId: number, classId
   for (const line of lines) {
     const [name, title, ok] = line.split(/[,\t]/).map((x) => x?.trim() ?? "");
     await addChild(db, by, orgId, classId, name, title || "보호자", /^(o|y|예|동의|1|true)$/i.test(ok));
+    n++;
+  }
+  return n;
+}
+
+
+// ===== 최고관리자·관리자의 직접 등록 =====
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function cleanEmail(e: string) {
+  const v = e.trim().toLowerCase();
+  if (!EMAIL_RE.test(v)) throw new RuleError("이메일 형식이 맞지 않아요");
+  return v;
+}
+
+/** 최고관리자가 기관을 바로 등록(승인 절차 없이 이용 중). 대표 관리자 이메일을 넣으면 그 사람이 로그인할 때 대표가 된다. */
+export async function createOrgDirect(db: Db, operatorId: string, name: string, kind: OrgKind, ownerEmail?: string) {
+  await assertOperator(db, operatorId);
+  const n = name.trim();
+  if (n.length < 2 || n.length > 40) throw new RuleError("기관 이름은 2~40자로 적어 주세요");
+  if (!(kind in KIND_LABEL)) throw new RuleError("기관 종류를 골라 주세요");
+  const email = ownerEmail?.trim() ? cleanEmail(ownerEmail) : null;
+  return db.transaction(async (tx) => {
+    const [o] = await tx
+      .insert(t.orgs)
+      .values({ name: n, kind, status: "active", features: defaultFeatures(kind), requestedBy: operatorId, decidedAt: new Date().toISOString() })
+      .returning({ id: t.orgs.id });
+    if (email) {
+      await tx.insert(t.invites).values({ code: newCode(), kind: "owner", orgId: o.id, createdBy: operatorId, email, expiresAt: new Date(Date.now() + 90 * DAY).toISOString() });
+    }
+    return o.id;
+  });
+}
+
+/** 선생님 직접 등록: 이메일 + 이름. 그 이메일로 로그인하면 자동으로 선생님이 되고, 반도 미리 배정할 수 있다. */
+export async function registerTeacherByEmail(db: Db, by: string, orgId: number, email: string, displayName: string) {
+  await assertAdmin(db, by, orgId);
+  const e = cleanEmail(email);
+  const name = displayName.trim();
+  if (!name || name.length > 20) throw new RuleError("선생님 이름을 1~20자로 적어 주세요");
+  const [u] = await db.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, e));
+  if (u) {
+    await db.insert(t.orgTeachers).values({ orgId, userId: u.id, displayName: name }).onConflictDoNothing();
+    return "joined" as const;
+  }
+  await db.insert(t.invites).values({ code: newCode(), kind: "teacher", orgId, createdBy: by, email: e, displayName: name, expiresAt: new Date(Date.now() + 90 * DAY).toISOString() });
+  return "pending" as const;
+}
+
+/** 보호자 직접 등록: 아이에 보호자 이메일을 연결. 그 이메일로 로그인하면 자동 연결. */
+export async function registerGuardianByEmail(db: Db, by: string, orgId: number, childId: number, email: string) {
+  await assertAdmin(db, by, orgId);
+  const e = cleanEmail(email);
+  const [c] = await db.select().from(t.children).where(and(eq(t.children.id, childId), eq(t.children.orgId, orgId)));
+  if (!c) throw new RuleError("아이를 찾을 수 없어요");
+  if (c.guardianUserId) throw new RuleError("이미 보호자가 연결된 아이예요");
+  const [u] = await db.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, e));
+  if (u) {
+    await db.update(t.children).set({ guardianUserId: u.id }).where(eq(t.children.id, childId));
+    return "joined" as const;
+  }
+  await db.insert(t.invites).values({ code: newCode(), kind: "guardian", orgId, childId, createdBy: by, email: e, expiresAt: new Date(Date.now() + 90 * DAY).toISOString() });
+  return "pending" as const;
+}
+
+/** 로그인한 사용자의 이메일로 미리 등록된 자리를 모두 연결한다. */
+export async function claimEmailInvites(db: Db, userId: string, email: string | null | undefined) {
+  if (!email) return 0;
+  const e = email.toLowerCase();
+  const now = new Date().toISOString();
+  const list = await db.select().from(t.invites).where(and(eq(t.invites.email, e), isNull(t.invites.usedBy), gt(t.invites.expiresAt, now)));
+  let n = 0;
+  for (const inv of list) {
+    await db.transaction(async (tx) => {
+      const kind = inv.kind;
+      if (kind === "teacher") {
+        await tx.insert(t.orgTeachers).values({ orgId: inv.orgId, userId, displayName: inv.displayName ?? "선생님" }).onConflictDoNothing();
+      } else if (kind === "owner") {
+        await tx.insert(t.orgAdmins).values({ orgId: inv.orgId, userId, isOwner: true, title: "원장" }).onConflictDoNothing();
+      } else if (inv.childId) {
+        await tx.update(t.children).set({ guardianUserId: userId }).where(and(eq(t.children.id, inv.childId), isNull(t.children.guardianUserId)));
+      }
+      await tx.update(t.invites).set({ usedBy: userId, usedAt: now }).where(eq(t.invites.code, inv.code));
+    });
     n++;
   }
   return n;
