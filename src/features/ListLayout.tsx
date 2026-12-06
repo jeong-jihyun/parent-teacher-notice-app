@@ -3,7 +3,6 @@ import { Suspense, type ReactNode } from "react";
 import s from "@/app/(app)/screens.module.css";
 import { getRole } from "@/lib/role";
 import { listNotices } from "@/lib/views";
-import { Empty } from "@/ui";
 import { NoticeDetail } from "./NoticeDetail";
 import { NoticeList } from "./NoticeList";
 import { WriteFab } from "./WriteFab";
@@ -23,15 +22,15 @@ async function Pane({ kind, base, title, aside }: { kind: "notice" | "announceme
         </span>
       </div>
       <div className={s.listBody}>
-        <NoticeList items={items} base={base} role={role} aside={aside} />
+        <NoticeList items={items} base={base} role={role} aside={aside} empty={kind === "announcement" ? "아직 공지가 없어요" : "아직 알림장이 없어요"} />
       </div>
     </>
   );
 }
 
-async function WriteButton() {
+async function WriteButton({ kind }: { kind: "notice" | "announcement" }) {
   if ((await getRole()) !== "teacher") return null;
-  return <WriteFab className={s.fab} />;
+  return <WriteFab className={s.fab} kind={kind} />;
 }
 
 /** 알림장·공지 공통 틀: 휴대폰은 한 화면씩, 520px 이상은 목록(왼쪽) + 내용(오른쪽) */
@@ -44,11 +43,9 @@ export function ListLayout({ kind, base, title, children }: { kind: "notice" | "
         </Suspense>
       </aside>
       <div className={s.detailPane}>{children}</div>
-      {kind === "notice" && (
-        <Suspense>
-          <WriteButton />
-        </Suspense>
-      )}
+      <Suspense>
+        <WriteButton kind={kind} />
+      </Suspense>
     </div>
   );
 }
@@ -57,7 +54,8 @@ export function ListLayout({ kind, base, title, children }: { kind: "notice" | "
 async function Latest({ kind, base, title }: { kind: "notice" | "announcement"; base: string; title: string }) {
   const role = await getRole();
   const [first] = await listNotices(role, kind);
-  if (!first) return <Empty title={`아직 ${title}이 없어요`}>새로운 소식이 오면 알려드릴게요!</Empty>;
+  // 글이 없으면 왼쪽 목록에 이미 안내가 있으니 오른쪽은 짧은 안내만
+  if (!first) return <p style={{ padding: 32, color: "var(--muted)", textAlign: "center" }}>{role === "teacher" ? `‘${kind === "announcement" ? "공지" : "알림장"} 쓰기’ 버튼으로 첫 글을 올리면 여기에 펼쳐져요.` : `${kind === "announcement" ? "공지가" : "알림장이"} 올라오면 여기에 펼쳐져요.`}</p>;
   return <NoticeDetail id={first.id} back={base} title={`${title} 상세`} />;
 }
 
