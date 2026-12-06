@@ -15,9 +15,12 @@ async function Pane({ kind, base, title, aside }: { kind: "notice" | "announceme
     <>
       <div className={s.listHead}>
         <h1 className={s.listTitle}>{title}</h1>
-        <Link href={kind === "announcement" ? "/letters" : "/messages"} className={s.lettersLink}>
-          {kind === "announcement" ? "가정통신문 →" : "1:1 대화 →"}
-        </Link>
+        <span style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          {kind === "notice" && <Link href="/album" className={s.lettersLink}>앨범 →</Link>}
+          <Link href={kind === "announcement" ? "/letters" : "/messages"} className={s.lettersLink}>
+            {kind === "announcement" ? "가정통신문 →" : "1:1 대화 →"}
+          </Link>
+        </span>
       </div>
       <div className={s.listBody}>
         <NoticeList items={items} base={base} role={role} aside={aside} />

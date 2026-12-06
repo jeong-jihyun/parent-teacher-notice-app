@@ -6,6 +6,8 @@ import { getDb } from "@/db";
 import type { OrgKind } from "@/db/schema";
 import { createOrgDirect, decideOrg, KIND_LABEL, listOrgsForOperator } from "@/server/orgs";
 import { CTX_COOKIE, getUser } from "@/server/viewer";
+import { GB, grantMedia, grantsOverview, MAX_GRANTS, revokeMedia } from "@/server/media";
+import { r2Check } from "@/server/r2";
 import { run } from "@/server/form";
 import p from "@/ui/panel.module.css";
 
@@ -43,6 +45,25 @@ async function manage(formData: FormData) {
   redirect("/admin");
 }
 
+async function grant(formData: FormData) {
+  "use server";
+  const u = await getUser();
+  if (!u) redirect("/login");
+  await run(back(formData), async () => {
+    const orgId = Number(formData.get("orgId"));
+    if (formData.get("revoke") === "1") {
+      await revokeMedia(getDb(), u.id, orgId);
+      revalidatePath("/", "layout");
+      return "동영상 저장소 지급을 거뒀어요. 이미 올린 영상은 그대로 볼 수 있어요.";
+    }
+    await grantMedia(getDb(), u.id, orgId, Number(formData.get("gb")));
+    revalidatePath("/", "layout");
+    return "동영상 저장소를 지급했어요. 그 기관 선생님은 앨범에서 동영상을 올릴 수 있어요.";
+  });
+}
+
+const fmt = (b: number) => (b >= GB ? `${(b / GB).toFixed(1)}GB` : `${Math.round(b / 1024 ** 2)}MB`);
+
 const STATUS: Record<string, string> = { pending: "승인 대기", active: "이용 중", rejected: "반려", suspended: "정지" };
 
 export async function OperatorPanel({ backTo }: { backTo: string }) {
@@ -50,6 +71,9 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
   const pending = orgs.filter((o) => o.status === "pending");
   const active = orgs.filter((o) => o.status === "active");
   const others = orgs.filter((o) => o.status !== "pending" && o.status !== "active");
+  const [media, r2] = await Promise.all([grantsOverview(getDb()), r2Check()]);
+  const ungranted = active.filter((o) => !media.rows.some((r) => r.orgId === o.id));
+  const poolLeft = media.pool - media.granted;
   return (
     <div className={p.grid}>
       <section className={p.card}>
@@ -87,6 +111,45 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
           <input className={p.input} name="owner" type="email" placeholder="대표 관리자 이메일 (선택)" />
           <button className={p.btn}>기관 등록</button>
         </form>
+      </section>
+
+      <section className={p.card} style={{ gridColumn: "1 / -1" }}>
+        <h2 className={p.h2}>④ 동영상 저장소(R2) {media.rows.length}/{MAX_GRANTS}곳</h2>
+        <p className={p.muted}>
+          연결 상태: <b style={{ color: r2.ok ? "var(--teal-strong)" : "var(--danger)" }}>{r2.ok ? "✓ " : "✕ "}{r2.msg}</b>
+          <br />전체 {fmt(media.pool)} 중 {fmt(media.granted)} 지급 · 남은 {fmt(poolLeft)} · 지금까지 저장된 영상 {fmt(media.storedAll)}
+          <br />기관마다 ‘매달 올릴 수 있는 양’을 나눠 줘요. 매달 1일에 다시 채워지고, 선생님만 올릴 수 있어요.
+        </p>
+        <ul className={p.list}>
+          {media.rows.map((r) => (
+            <li key={r.orgId}>
+              <span className={p.grow}>
+                {r.name}
+                <br />
+                <span className={p.muted}>지급 {fmt(r.quota.granted)} − 이번 달 올린 양 {fmt(r.quota.used)} = 남은 양 <b>{fmt(r.quota.left)}</b></span>
+              </span>
+              <form action={grant} className={p.row}>
+                <input type="hidden" name="orgId" value={r.orgId} />
+                <input type="hidden" name="back" value={backTo} />
+                <input className={p.input} style={{ width: 80 }} name="gb" type="number" min="0.5" step="0.5" defaultValue={r.monthlyBytes / GB} aria-label="GB" />
+                <button className={`${p.btn} ${p.small}`}>바꾸기</button>
+                <button className={`${p.btn} ${p.small} ${p.danger}`} name="revoke" value="1">거두기</button>
+              </form>
+            </li>
+          ))}
+          {!media.rows.length && <li className={p.muted}>아직 지급한 기관이 없어요.</li>}
+        </ul>
+        {media.rows.length < MAX_GRANTS && ungranted.length > 0 && (
+          <form action={grant} className={p.row}>
+            <input type="hidden" name="back" value={backTo} />
+            <select className={p.select} name="orgId" aria-label="기관">
+              {ungranted.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+            <input className={p.input} style={{ width: 90 }} name="gb" type="number" min="0.5" step="0.5" max={poolLeft / GB} defaultValue={Math.min(5, poolLeft / GB)} aria-label="매달 GB" />
+            <span className={p.muted}>GB/월</span>
+            <button className={`${p.btn} ${p.small}`} disabled={poolLeft <= 0}>지급</button>
+          </form>
+        )}
       </section>
 
       <p className={p.muted} style={{ gridColumn: "1 / -1" }}>

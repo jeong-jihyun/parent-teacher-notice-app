@@ -8,6 +8,7 @@ import {
   setConsent, setFeatures, setTeacherClass, transferOwner,
 } from "@/server/orgs";
 import { requireViewer } from "@/server/viewer";
+import { GB, quotaOf } from "@/server/media";
 import { flash, run } from "@/server/form";
 import { StaffAvatar } from "@/features/Avatar";
 import p from "@/ui/panel.module.css";
@@ -73,6 +74,8 @@ function Op({ op, children }: { op: string; children: React.ReactNode }) {
 async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
   const v = await adminCtx();
   const o = await adminOverview(v.db, v.userId, v.orgId);
+  const quota = await quotaOf(v.db, v.orgId);
+  const fmt = (b: number) => (b >= GB ? `${(b / GB).toFixed(1)}GB` : `${Math.round(b / 1024 ** 2)}MB`);
   const { ok, err } = flash(await searchParams);
   const className = (id: number) => o.classes.find((c) => c.id === id)?.name ?? "";
   const childInvite = new Map(o.openInvites.filter((i) => i.kind === "guardian" && !i.email).map((i) => [i.childId, i.code]));
@@ -258,6 +261,18 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
             <button className={`${p.btn} ${p.ghost}`}>저장</button>
           </form>
           <p className={p.muted}>세 메뉴는 6단계에서 열립니다. 지금 설정해 두면 그대로 적용돼요.</p>
+        </section>
+
+        <section className={p.card}>
+          <h2 className={p.h2}>동영상 저장소</h2>
+          {quota ? (
+            <p className={p.muted}>
+              이번 달: 지급 {fmt(quota.granted)} − 올린 양 {fmt(quota.used)} = 남은 양 <b>{fmt(quota.left)}</b>
+              <br />지금까지 저장된 영상 {fmt(quota.stored)} · 매달 1일에 다시 채워져요 · 동영상은 선생님만 올릴 수 있어요.
+            </p>
+          ) : (
+            <p className={p.muted}>지급받지 않은 기관이에요. 사진과 유튜브 링크는 앨범에 바로 올릴 수 있고, 동영상 파일은 최고관리자가 지급해야 올릴 수 있어요.</p>
+          )}
         </section>
 
         <section className={p.card}>

@@ -98,6 +98,11 @@ async function Home() {
       <span>{dmUnread > 0 ? `1:1 대화에 새 글 ${dmUnread}개가 있어요.` : v.child ? "선생님께 1:1로 문의하기" : "보호자와 1:1 대화(개별 알림장)"}</span>
       <Icon name="chevron" size={18} />
     </Link>
+    <Link href="/album" className={s.tip}>
+      <span className={s.tipIcon} aria-hidden="true">🖼️</span>
+      <span>{v.child ? "우리 반 앨범 보기" : "반 앨범(사진·동영상) 올리기·보기"}</span>
+      <Icon name="chevron" size={18} />
+    </Link>
     <Link href="/letters" className={s.tip}>
       <span className={s.tipIcon} aria-hidden="true">📝</span>
       <span>{v.child ? (need > 0 ? `회신이 필요한 가정통신문 ${need}건이 있어요.` : "가정통신문 회신을 모두 마쳤어요.") : `진행 중인 가정통신문 ${need}건 · 회신 현황 보기`}</span>

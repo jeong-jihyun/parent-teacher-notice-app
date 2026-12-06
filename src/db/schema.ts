@@ -6,7 +6,7 @@
  * - 학생은 계정 없음(명부만)
  */
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 const now = () => timestamp({ withTimezone: true, mode: "string" }).notNull().defaultNow();
 
@@ -347,4 +347,44 @@ export const dmReads = pgTable(
     lastReadAt: timestamp("last_read_at", { withTimezone: true, mode: "string" }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.childId, t.userId] })],
+);
+
+// ===== 5단계: 앨범·동영상 =====
+/** 최고관리자가 기관에 지급한 동영상 저장 용량(최대 2곳). 매달 올린 양으로 센다. */
+export const mediaGrants = pgTable("media_grants", {
+  orgId: integer("org_id").primaryKey().references(() => orgs.id, { onDelete: "cascade" }),
+  monthlyBytes: bigint("monthly_bytes", { mode: "number" }).notNull(),
+  grantedBy: text("granted_by").references(() => users.id, { onDelete: "set null" }),
+  grantedAt: now(),
+});
+
+/** 매달 올린 양(지워도 줄지 않음) */
+export const mediaUsage = pgTable(
+  "media_usage",
+  {
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    month: text().notNull(), // YYYY-MM(한국 시간)
+    bytes: bigint({ mode: "number" }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.month] })],
+);
+
+/** 앨범 항목: 사진(Vercel Blob)·동영상(R2)·유튜브 링크 */
+export const media = pgTable(
+  "media",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    classId: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+    kind: text().$type<"photo" | "video" | "youtube">().notNull(),
+    key: text(), // 사진·동영상 저장 열쇠 / 유튜브 영상 번호
+    bytes: bigint({ mode: "number" }).notNull().default(0),
+    seconds: integer(),
+    caption: text(),
+    kids: jsonb().$type<string[]>().notNull().default(sql`'[]'::jsonb`), // 나온 아이(동의 확인함)
+    status: text().$type<"uploading" | "ready">().notNull().default("ready"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: now(),
+  },
+  (t) => [index("media_class").on(t.classId, t.createdAt)],
 );
