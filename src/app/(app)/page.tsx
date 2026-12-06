@@ -2,7 +2,10 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { KidFace, Sun } from "@/features/Illust";
 import { StaffAvatar } from "@/features/Avatar";
-import { requireViewer } from "@/server/viewer";
+import { requireViewer, scopeOf } from "@/server/viewer";
+import { isClosed, listLetters } from "@/server/letters";
+import { and, eq, inArray } from "drizzle-orm";
+import * as t from "@/db/schema";
 import { givenName, greeting, relTime } from "@/lib/format";
 import { getRole } from "@/lib/role";
 import { listNotices, type ListItem } from "@/lib/views";
@@ -14,7 +17,7 @@ import s from "./screens.module.css";
  * - 휴대폰·폴드: 컨셉 이미지처럼 한 줄로 쌓음
  * - PC(1024px~): 위쪽 인사·바로가기 한 줄, 아래 알림장(왼쪽) + 공지·안내(오른쪽)
  */
-function HomeFrame(props: { bell: ReactNode; who: string; select: ReactNode; banner: ReactNode; recent: ReactNode; announcements: ListItem[]; tip: ReactNode }) {
+function HomeFrame(props: { bell: ReactNode; who: string; select: ReactNode; banner: ReactNode; recent: ReactNode; announcements: ListItem[]; tip: ReactNode; letters?: ReactNode }) {
   const now = new Date();
   return (
     <div className={s.homeInner}>
@@ -58,6 +61,7 @@ function HomeFrame(props: { bell: ReactNode; who: string; select: ReactNode; ban
               <NoticeCard key={n.id} href={`/announcements/${n.id}`} title={n.title} time={relTime(n.created, now)} kind={n.kind} important={n.important} />
             ))}
           </section>
+          {props.letters}
           {props.tip}
         </aside>
       </div>
@@ -73,6 +77,22 @@ async function Home() {
   const now = new Date();
 
   const v = await requireViewer();
+  const open = (await listLetters(v.db, scopeOf(v))).filter((l) => !isClosed(l));
+  let need = open.length;
+  if (v.child && open.length) {
+    const done = await v.db
+      .select({ id: t.letterReplies.letterId })
+      .from(t.letterReplies)
+      .where(and(eq(t.letterReplies.childId, v.child.id), inArray(t.letterReplies.letterId, open.map((l) => l.id))));
+    need = open.length - done.length;
+  }
+  const letters = (
+    <Link href="/letters" className={s.tip}>
+      <span className={s.tipIcon} aria-hidden="true">📝</span>
+      <span>{v.child ? (need > 0 ? `회신이 필요한 가정통신문 ${need}건이 있어요.` : "가정통신문 회신을 모두 마쳤어요.") : `진행 중인 가정통신문 ${need}건 · 회신 현황 보기`}</span>
+      <Icon name="chevron" size={18} />
+    </Link>
+  );
   if (role === "teacher") {
     const mine = v.classes.filter((c) => v.writable.includes(c.id));
     const scope = mine.length === 1 ? mine[0].name : mine.length ? `담당 ${mine.length}개 반` : v.orgName;
@@ -110,6 +130,7 @@ async function Home() {
           <NoticeCard key={n.id} href={`/notices/${n.id}`} title={n.title} time={relTime(n.created, now)} kind={n.kind} photo={n.photo} important={n.important} meta={`${n.total}명 중 ${n.read}명 확인`} />
         ))}
         announcements={announcements}
+        letters={letters}
         tip={
           <Link href="/notices/new" className={s.tip}>
             <span className={s.tipIcon} aria-hidden="true">📸</span>
@@ -157,6 +178,7 @@ async function Home() {
         <NoticeCard key={n.id} href={`/notices/${n.id}`} title={n.title} time={relTime(n.created, now)} kind={n.kind} photo={n.photo} important={n.important} unread={n.unread} />
       ))}
       announcements={announcements}
+      letters={letters}
       tip={
         <Link href="/notices" className={s.tip}>
           <span className={s.tipIcon} aria-hidden="true">📣</span>

@@ -57,3 +57,4 @@
 .ok { background: var(--mint); color: var(--teal-strong); border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; }
 .err { background: var(--danger-soft); color: var(--danger); border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; }
 @media (min-width: 1024px) { .cell, .empty { aspect-ratio: auto; height: 64px; } }
+.dLetter { background: #8a4fd0; }

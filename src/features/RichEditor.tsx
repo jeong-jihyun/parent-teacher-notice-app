@@ -22,6 +22,8 @@ type Props = {
   onImages: (files: File[]) => Promise<Added[]>;
   maxChars: number;
   length: number;
+  /** false면 사진 넣기를 숨긴다(가정통신문 등 사진 동의 확인이 없는 곳) */
+  allowImages?: boolean;
 };
 
 /** 본문 사진: 앱이 관리하는 사진(data-photo)만 받는다. 다른 사이트 사진 주소는 붙여넣어도 들어가지 않는다. */
@@ -54,7 +56,7 @@ function insertImages(editor: Editor, added: Added[]) {
   editor.chain().focus().insertContent(added.flatMap((a) => [{ type: "image", attrs: { src: a.url, alt: "", "data-photo": a.id } }, { type: "paragraph" }])).run();
 }
 
-function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImages"] }) {
+function Toolbar({ editor, onImages, allowImages = true }: { editor: Editor; onImages: Props["onImages"]; allowImages?: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const st = useEditorState({
     editor,
@@ -117,7 +119,7 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
         >
           🔗
         </Btn>
-        <Btn label="사진 넣기" onClick={() => fileRef.current?.click()}>📷</Btn>
+        {allowImages && <Btn label="사진 넣기" onClick={() => fileRef.current?.click()}>📷</Btn>}
         <Btn label="유튜브 영상 넣기" on={panel === "youtube"} onClick={() => setPanel(panel === "youtube" ? null : "youtube")}>
           <span className={s.ytIcon}>▶</span>
         </Btn>
@@ -197,10 +199,10 @@ function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImag
   );
 }
 
-export function RichEditor({ placeholder, initialHtml, onChange, onImages, maxChars, length }: Props) {
+export function RichEditor({ placeholder, initialHtml, onChange, onImages, maxChars, length, allowImages = true }: Props) {
   // 화면이 다시 그려질 때마다 에디터가 새로 만들어지면(제목 칸에서 글자를 칠 때마다) 커서를 빼앗긴다.
   // 그래서 설정은 처음 한 번만 만들고, 바뀌는 함수는 ref로 넘긴다.
-  const imagesRef = useRef(onImages);
+  const imagesRef = useRef(allowImages ? onImages : async () => []);
   const changeRef = useRef(onChange);
   const editorRef = useRef<Editor | null>(null);
   const [options] = useState(() => ({
@@ -240,14 +242,14 @@ export function RichEditor({ placeholder, initialHtml, onChange, onImages, maxCh
   }));
   const editor = useEditor(options, []);
   useEffect(() => {
-    imagesRef.current = onImages;
+    imagesRef.current = allowImages ? onImages : async () => [];
     changeRef.current = onChange;
     editorRef.current = editor;
-  }, [onImages, onChange, editor]);
+  }, [onImages, onChange, editor, allowImages]);
 
   return (
     <div className={s.box} data-over={length > maxChars || undefined}>
-      {editor ? <Toolbar editor={editor} onImages={onImages} /> : <div className={s.toolbar} />}
+      {editor ? <Toolbar editor={editor} onImages={onImages} allowImages={allowImages} /> : <div className={s.toolbar} />}
       <EditorContent editor={editor} className={s.area} />
     </div>
   );

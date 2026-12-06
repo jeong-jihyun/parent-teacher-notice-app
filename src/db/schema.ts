@@ -281,3 +281,42 @@ export const meals = pgTable(
   },
   (t) => [uniqueIndex("meals_org_day").on(t.orgId, t.day)],
 );
+
+// ===== 5단계: 가정통신문 =====
+export type LetterQuestion = { id: string; type: "choice" | "multi" | "text" | "agree"; label: string; options?: string[]; required: boolean };
+export type LetterAnswer = string | string[] | boolean;
+
+export const letters = pgTable(
+  "letters",
+  {
+    id: serial().primaryKey(),
+    orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    classIds: jsonb("class_ids").$type<number[]>().notNull(), // 받는 반
+    title: text().notNull(),
+    body: text().notNull(),
+    bodyHtml: text("body_html"),
+    questions: jsonb().$type<LetterQuestion[]>().notNull().default(sql`'[]'::jsonb`),
+    needSignature: boolean("need_signature").notNull().default(true),
+    deadline: text().notNull(), // YYYY-MM-DD(그날 끝까지)
+    author: text(),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: now(),
+  },
+  (t) => [index("letters_org").on(t.orgId, t.deadline)],
+);
+
+/** 회신: 아이마다 하나(보호자가 마감 전까지 고칠 수 있음) */
+export const letterReplies = pgTable(
+  "letter_replies",
+  {
+    id: serial().primaryKey(),
+    letterId: integer("letter_id").notNull().references(() => letters.id, { onDelete: "cascade" }),
+    childId: integer("child_id").notNull().references(() => children.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id),
+    answers: jsonb().$type<Record<string, LetterAnswer>>().notNull(),
+    signatureKey: text("signature_key"),
+    signedName: text("signed_name"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (t) => [uniqueIndex("letter_replies_one").on(t.letterId, t.childId)],
+);

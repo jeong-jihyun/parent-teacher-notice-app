@@ -20,10 +20,10 @@ export type CalNotice = { id: number; kind: "notice" | "announcement"; title: st
 
 /** 달력 화면(데이터는 page에서 받아 온다) */
 export function CalendarView({
-  sel, today, scope: s, classes, events: evs, meals, notices, ok, err,
+  sel, today, scope: s, classes, events: evs, meals, notices, letters, ok, err,
 }: {
   sel: string; today: string; scope: { isAdmin: boolean; staff: boolean; writable: number[] }; classes: { id: number; name: string }[];
-  events: CalEvent[]; meals: CalMeal[]; notices: CalNotice[]; ok: string | null; err: string | null;
+  events: CalEvent[]; meals: CalMeal[]; notices: CalNotice[]; letters: { id: number; title: string; deadline: string }[]; ok: string | null; err: string | null;
 }) {
   const { y, m, days, first, last } = monthRange(sel);
   const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
@@ -79,6 +79,7 @@ export function CalendarView({
                   {evOn(d).length > 0 && <i className={c.dEvent} />}
                   {noticesByDay.has(d) && <i className={c.dNotice} />}
                   {mealByDay.has(d) && <i className={c.dMeal} />}
+                  {letters.some((l) => l.deadline === d) && <i className={c.dLetter} />}
                 </span>
               </Link>
             ) : (
@@ -90,6 +91,7 @@ export function CalendarView({
           <span><i className={c.dEvent} /> 일정</span>
           <span><i className={c.dNotice} /> 알림장·공지</span>
           <span><i className={c.dMeal} /> 식단</span>
+          <span><i className={c.dLetter} /> 통신문 마감</span>
         </p>
       </section>
 
@@ -145,6 +147,22 @@ export function CalendarView({
               <button className={c.btn}>일정 올리기</button>
             </form>
           </details>
+        )}
+
+        {letters.some((l) => l.deadline === sel) && (
+          <>
+            <h3 className={c.h3}>가정통신문 마감</h3>
+            <ul className={c.list}>
+              {letters.filter((l) => l.deadline === sel).map((l) => (
+                <li key={l.id}>
+                  <Link href={`/letters/${l.id}`} className={c.noticeLink}>
+                    <span aria-hidden="true">📝</span>
+                    <span>{l.title}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
 
         <h3 className={c.h3}>식단</h3>

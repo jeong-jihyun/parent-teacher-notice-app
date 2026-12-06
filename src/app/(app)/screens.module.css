@@ -733,3 +733,4 @@
 .files a small { color: var(--muted); font-size: 12px; flex-shrink: 0; }
 .rich :global(.notice-yt) { position: relative; aspect-ratio: 16 / 9; margin: 10px 0; border-radius: 16px; overflow: hidden; background: #000; }
 .rich :global(.notice-yt) iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.lettersLink { margin-left: auto; display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 999px; background: var(--mint); color: var(--teal-strong); font-weight: 700; font-size: 13px; text-decoration: none; }
