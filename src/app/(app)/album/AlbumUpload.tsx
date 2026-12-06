@@ -4,6 +4,7 @@
 import { startTransition, useActionState, useRef, useState } from "react";
 import { stripMoov, topLevelBoxes } from "@/lib/mp4meta";
 import { addPhotosAction, addYoutubeAction, finishVideoAction, startVideoAction, type FormState } from "./actions";
+import { PhotoFileInput } from "@/features/PhotoFileInput";
 import a from "./album.module.css";
 
 type Kid = { child: string; photoOk: boolean };
@@ -148,9 +149,7 @@ export function AlbumUpload({
           <button type="button" className={`${a.btn} ${a.ghost}`} onClick={() => photoRef.current?.click()} disabled={photos.length >= 10}>
             📷 사진 추가 (최대 10장)
           </button>
-          <input ref={photoRef} type="file" accept="image/*" multiple hidden onChange={async (e) => {
-            const fs = Array.from(e.target.files ?? []);
-            e.target.value = "";
+          <PhotoFileInput ref={photoRef} multiple onFiles={async (fs) => {
             const add = await Promise.all(fs.map((f) => shrink(f).catch(() => f)));
             setPhotos((x) => [...x, ...add].slice(0, 10));
           }} />

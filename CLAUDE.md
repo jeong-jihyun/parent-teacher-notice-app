@@ -5,3 +5,4 @@
 - 엔진 규칙은 `src/engine`(저장소 인터페이스 `Repo`/`PhotoStore`에만 의존). 개발용 CLI: `npm run cli`.
 - 진행 기록은 `docs/progress.md`(4단계). 단계 끝마다 배포 후 사용자 승인. 검수 요청은 볼 화면·결정할 것만, 동작 검증은 직접 하고 결과 보고.
 - 디자인은 「다정한 알림장」 컨셉(청록·민트), 일러스트는 `public/illust`.
+- 사진 고르기는 어느 화면이든 `src/features/PhotoFileInput`(accept="image/*", 버튼에서 ref.click())만 쓴다. 따로 input을 만들면 휴대폰에서 갤러리가 빠질 수 있다.

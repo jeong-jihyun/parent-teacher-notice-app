@@ -1,6 +1,7 @@
 "use client";
 
 /** 마이 탭: 프로필 사진 올리기(보내기 전에 800px로 줄임 → 서버에서 정사각 400px·위치정보 제거) */
+import { PhotoFileInput } from "./PhotoFileInput";
 import { startTransition, useActionState, useRef, useState } from "react";
 import { removeMyPhoto, uploadMyPhoto, type PhotoState } from "@/app/actions";
 import s from "@/app/(app)/screens.module.css";
@@ -30,16 +31,10 @@ export function ProfilePhoto({ has }: { has: boolean }) {
           <button type="submit" className={s.linkBtn}>사진 지우기</button>
         </form>
       )}
-      <input
+      <PhotoFileInput
         ref={ref}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={async (e) => {
+        onFiles={async ([f]) => {
           setErr(null);
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (!f) return;
           try {
             const fd = new FormData();
             fd.set("photo", await shrink(f));

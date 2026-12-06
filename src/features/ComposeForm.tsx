@@ -4,6 +4,7 @@ import { startTransition, useActionState, useEffect, useMemo, useRef, useState }
 import { editNoticeAction, publishNotice, type PublishState } from "@/app/actions";
 import { Icon } from "@/ui/Icon";
 import ui from "@/ui/ui.module.css";
+import { PhotoFileInput } from "./PhotoFileInput";
 import s from "./compose.module.css";
 import { RichEditor } from "./RichEditor";
 import { FileAttach, type AttachItem } from "./FileAttach";
@@ -218,7 +219,7 @@ export function ComposeForm({
             </button>
           )}
         </div>
-        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+        <PhotoFileInput ref={fileRef} multiple onFiles={addFiles} />
         {photoError && <p className={s.error}>{photoError}</p>}
       </div>
 

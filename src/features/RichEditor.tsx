@@ -10,6 +10,7 @@ import Image from "@tiptap/extension-image";
 import Youtube from "@tiptap/extension-youtube";
 import { useEffect, useRef, useState } from "react";
 import { HIGHLIGHTS, TEXT_COLORS, youtubeId } from "@/lib/rich-text";
+import { PhotoFileInput } from "./PhotoFileInput";
 import s from "./editor.module.css";
 
 type Added = { id: string; url: string };
@@ -36,7 +37,7 @@ const PhotoImage = Image.extend({
   },
 }).configure({ inline: false, allowBase64: false, HTMLAttributes: { class: "notice-photo" } });
 
-const imageFiles = (list: FileList | null | undefined) => Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
+const imageFiles = (list: FileList | File[] | null | undefined) => Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
 
 const COLOR_NAME: Record<string, string> = {
   "#22304a": "기본(남색)", "#12868a": "청록", "#d64c55": "빨강", "#e08a00": "주황", "#2f6fd6": "파랑", "#8a4fd0": "보라",
@@ -123,18 +124,7 @@ function Toolbar({ editor, onImages, allowImages = true }: { editor: Editor; onI
         <Btn label="유튜브 영상 넣기" on={panel === "youtube"} onClick={() => setPanel(panel === "youtube" ? null : "youtube")}>
           <span className={s.ytIcon}>▶</span>
         </Btn>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={async (e) => {
-            const files = imageFiles(e.target.files);
-            e.target.value = "";
-            insertImages(editor, await onImages(files));
-          }}
-        />
+        <PhotoFileInput ref={fileRef} multiple onFiles={async (fs) => insertImages(editor, await onImages(imageFiles(fs)))} />
         <span className={s.sep} />
         <Btn label="되돌리기" disabled={!st.undo} onClick={() => c().undo().run()}>↶</Btn>
         <Btn label="다시 하기" disabled={!st.redo} onClick={() => c().redo().run()}>↷</Btn>
