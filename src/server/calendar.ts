@@ -9,7 +9,7 @@ const okDate = (d: string) => DATE_RE.test(d) && !Number.isNaN(Date.parse(d));
 
 export type Scope = { orgId: number; isAdmin: boolean; writable: number[]; classes: number[]; userId: string; staff: boolean };
 
-export type EventInput = { title: string; startsOn: string; endsOn?: string; time?: string; note?: string; classId?: number | null; kind?: "event" | "holiday" };
+export type EventInput = { title: string; startsOn: string; endsOn?: string; time?: string; note?: string; classId?: number | null; kind?: "event" | "holiday" | "major" };
 
 function checkEvent(s: Scope, e: EventInput) {
   const title = e.title.trim();
@@ -23,7 +23,7 @@ function checkEvent(s: Scope, e: EventInput) {
   const classId = e.classId ?? null;
   if (classId === null && !s.isAdmin) throw new RuleError("기관 전체 일정은 관리자만 올릴 수 있어요");
   if (classId !== null && !s.writable.includes(classId)) throw new RuleError("이 반 일정은 올릴 수 없어요");
-  return { title, startsOn: start, endsOn: end, time, note: e.note?.trim().slice(0, 300) || null, classId, kind: e.kind === "holiday" ? ("holiday" as const) : ("event" as const) };
+  return { title, startsOn: start, endsOn: end, time, note: e.note?.trim().slice(0, 300) || null, classId, kind: e.kind === "holiday" || e.kind === "major" ? e.kind : ("event" as const) };
 }
 
 export async function addEvent(db: Db, s: Scope, e: EventInput) {

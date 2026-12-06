@@ -258,7 +258,7 @@ export const events = pgTable(
     endsOn: text("ends_on").notNull(), // YYYY-MM-DD (하루짜리는 시작과 같음)
     time: text(), // "10:00" 같은 시각(선택)
     note: text(),
-    kind: text().$type<"event" | "holiday">().notNull().default("event"),
+    kind: text().$type<"event" | "holiday" | "major">().notNull().default("event"),
     createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: now(),
   },

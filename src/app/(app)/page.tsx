@@ -3,6 +3,8 @@ import { Suspense, type ReactNode } from "react";
 import { KidFace, Sun } from "@/features/Illust";
 import { StaffAvatar } from "@/features/Avatar";
 import { requireViewer, scopeOf } from "@/server/viewer";
+import { eventsBetween } from "@/server/calendar";
+import { todayKst } from "@/server/orgs";
 import { isClosed, listLetters } from "@/server/letters";
 import { dmInbox, unreadByChild } from "@/server/dm";
 import { dmScopeOf } from "@/server/viewer";
@@ -91,8 +93,19 @@ async function Home() {
   const dmUnread = v.child
     ? ((await unreadByChild(v.db, v.userId, [v.child.id])).get(v.child.id) ?? 0)
     : (await dmInbox(v.db, dmScopeOf(v))).reduce((n, k) => n + k.unread, 0);
+  const today = todayKst();
+  const until = new Date(Date.parse(`${today}T00:00:00Z`) + 60 * 86400000).toISOString().slice(0, 10);
+  const major = (await eventsBetween(v.db, scopeOf(v), today, until)).find((e) => e.kind === "major" && e.endsOn >= today);
+  const dday = major ? Math.round((Date.parse(`${major.startsOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000) : 0;
   const letters = (
     <>
+    {major && (
+      <Link href={`/calendar?d=${major.startsOn < today ? today : major.startsOn}`} className={s.tip} style={{ background: "#fff4d9" }}>
+        <span className={s.tipIcon} aria-hidden="true">★</span>
+        <span>다가오는 행사: <b>{major.title}</b> · {Number(major.startsOn.slice(5, 7))}/{Number(major.startsOn.slice(8))}{major.time ? ` ${major.time}` : ""} {dday > 0 ? `(D-${dday})` : "(오늘)"}</span>
+        <Icon name="chevron" size={18} />
+      </Link>
+    )}
     <Link href="/messages" className={s.tip}>
       <span className={s.tipIcon} aria-hidden="true">💬</span>
       <span>{dmUnread > 0 ? `1:1 대화에 새 글 ${dmUnread}개가 있어요.` : v.child ? "선생님께 1:1로 문의하기" : "보호자와 1:1 대화(개별 알림장)"}</span>

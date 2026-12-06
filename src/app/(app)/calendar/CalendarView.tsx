@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/ui";
-import { addEventAction, deleteEventAction, mealPhotoAction, pasteMealsAction, saveMealAction } from "./actions";
+import { CalendarImport } from "./CalendarImport";
+import { addEventAction, deleteEventAction, mealPhotoAction, saveMealAction } from "./actions";
 import { MealPhotoInput } from "./MealPhotoInput";
 import c from "./calendar.module.css";
 
@@ -14,7 +15,7 @@ export function monthRange(sel: string) {
   return { y, m, days, first: `${y}-${pad(m)}-01`, last: `${y}-${pad(m)}-${pad(days)}` };
 }
 
-export type CalEvent = { id: number; classId: number | null; title: string; startsOn: string; endsOn: string; time: string | null; note: string | null; kind: "event" | "holiday" };
+export type CalEvent = { id: number; classId: number | null; title: string; startsOn: string; endsOn: string; time: string | null; note: string | null; kind: "event" | "holiday" | "major" };
 export type CalMeal = { id: number; day: string; lunch: string | null; snack: string | null; allergy: string | null; photoKey: string | null };
 export type CalNotice = { id: number; kind: "notice" | "announcement"; title: string; created: string; unread: boolean };
 
@@ -72,11 +73,14 @@ export function CalendarView({
                 data-today={d === today || undefined}
                 data-sun={i % 7 === 0 || undefined}
                 data-holiday={evOn(d).some((e) => e.kind === "holiday") || undefined}
+                data-major={evOn(d).some((e) => e.kind === "major") || undefined}
                 aria-label={`${Number(d.slice(8))}일`}
               >
+                {evOn(d).some((e) => e.kind === "major") && <span className={c.star} aria-hidden="true">★</span>}
                 <span className={c.num}>{Number(d.slice(8))}</span>
                 <span className={c.dots}>
-                  {evOn(d).length > 0 && <i className={c.dEvent} />}
+                  {evOn(d).some((e) => e.kind !== "major") && <i className={c.dEvent} />}
+                  {evOn(d).some((e) => e.kind === "major") && <i className={c.dMajor} />}
                   {noticesByDay.has(d) && <i className={c.dNotice} />}
                   {mealByDay.has(d) && <i className={c.dMeal} />}
                   {letters.some((l) => l.deadline === d) && <i className={c.dLetter} />}
@@ -88,6 +92,7 @@ export function CalendarView({
           )}
         </div>
         <p className={c.legend}>
+          <span>★ 주요행사</span>
           <span><i className={c.dEvent} /> 일정</span>
           <span><i className={c.dNotice} /> 알림장·공지</span>
           <span><i className={c.dMeal} /> 식단</span>
@@ -104,9 +109,9 @@ export function CalendarView({
         {dayEvents.length ? (
           <ul className={c.list}>
             {dayEvents.map((e) => (
-              <li key={e.id} className={c.item} data-holiday={e.kind === "holiday" || undefined}>
+              <li key={e.id} className={c.item} data-holiday={e.kind === "holiday" || undefined} data-major={e.kind === "major" || undefined}>
                 <span className={c.itemMain}>
-                  <b>{e.kind === "holiday" ? "🏖 " : ""}{e.title}</b>
+                  <b>{e.kind === "holiday" ? "🏖 " : e.kind === "major" ? "★ 주요행사 · " : ""}{e.title}</b>
                   <small>
                     {className(e.classId)}
                     {e.time ? ` · ${e.time}` : ""}
@@ -128,8 +133,10 @@ export function CalendarView({
           <p className={c.none}>일정이 없어요</p>
         )}
         {s.staff && (s.isAdmin || writableClasses.length > 0) && (
+          <>
+          <CalendarImport month={sel.slice(0, 7)} />
           <details className={c.box}>
-            <summary>+ 이날 일정 추가</summary>
+            <summary>+ 이날 일정 하나만 추가</summary>
             <form action={addEventAction} className={c.form}>
               <input type="hidden" name="d" value={sel} />
               <input name="title" className={c.input} placeholder="일정 이름 (예: 과학관 체험학습)" maxLength={60} required />
@@ -144,9 +151,11 @@ export function CalendarView({
               </select>
               <input name="note" className={c.input} placeholder="메모 (선택)" maxLength={300} />
               {s.isAdmin && <label className={c.check}><input type="checkbox" name="holiday" value="1" /> 휴원·방학(달력에 빨갛게 표시)</label>}
+              {s.isAdmin && <label className={c.check}><input type="checkbox" name="major" value="1" /> ★ 주요행사(달력·홈에 크게 표시)</label>}
               <button className={c.btn}>일정 올리기</button>
             </form>
           </details>
+          </>
         )}
 
         {letters.some((l) => l.deadline === sel) && (
@@ -199,16 +208,7 @@ export function CalendarView({
                 </form>
               )}
             </details>
-            <details className={c.box}>
-              <summary>+ {m}월 식단 한꺼번에 넣기</summary>
-              <form action={pasteMealsAction} className={c.form}>
-                <input type="hidden" name="d" value={sel} />
-                <input type="hidden" name="month" value={`${y}-${pad(m)}`} />
-                <p className={c.help}>엑셀에서 [날짜 · 점심 · 간식 · 알레르기] 칸을 복사해 붙여 넣으세요. 날짜는 1, 12/1, 2026-12-01 모두 돼요.</p>
-                <textarea name="text" className={c.textarea} rows={6} placeholder={"1\t현미밥, 미역국\t고구마\t5.대두\n2\t카레라이스\t우유\t2.우유"} required />
-                <button className={c.btn}>한 달 식단 넣기</button>
-              </form>
-            </details>
+            <p className={c.help}>한 달 식단은 위 <b>📊 엑셀로 한꺼번에 올리기</b> 양식의 ‘식단’ 시트에 적어 올리면 돼요.</p>
           </>
         )}
 
