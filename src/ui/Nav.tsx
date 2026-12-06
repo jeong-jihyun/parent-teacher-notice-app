@@ -16,7 +16,7 @@ const TABS: Tab[] = [
 ];
 
 /** 앱 아래 메뉴. 비회원 화면은 tabs·home을 넘겨 같은 모양으로 쓴다(첫 탭은 그 주소와 똑같을 때만 켜짐). */
-export function Nav({ tabs = TABS, home = "/", extra = [] }: { tabs?: Tab[]; home?: string; extra?: Tab[] }) {
+export function Nav({ tabs = TABS, home = "/", extra = [], mobileExtra }: { tabs?: Tab[]; home?: string; extra?: Tab[]; mobileExtra?: Tab }) {
   const path = usePathname();
   const active = (href: string) => (href === home ? path === home : path.startsWith(href));
   return (
@@ -25,7 +25,7 @@ export function Nav({ tabs = TABS, home = "/", extra = [] }: { tabs?: Tab[]; hom
         <LogoMark size={34} />
         <span className={s.navLogoText}>다정한 알림장</span>
       </Link>
-      <ul className={s.navList} style={{ "--tabs": tabs.length } as React.CSSProperties}>
+      <ul className={s.navList} style={{ "--tabs": tabs.length + (mobileExtra ? 1 : 0) } as React.CSSProperties}>
         {tabs.map((t) => (
           <li key={t.href}>
             <Link href={t.href} className={s.navItem} aria-current={active(t.href) ? "page" : undefined}>
@@ -34,6 +34,15 @@ export function Nav({ tabs = TABS, home = "/", extra = [] }: { tabs?: Tab[]; hom
             </Link>
           </li>
         ))}
+        {/* 휴대폰 아래 메뉴에만: 켠 메뉴 모음(돌봄) */}
+        {mobileExtra && (
+          <li className={s.navMobileOnly}>
+            <Link href={mobileExtra.href} className={s.navItem} aria-current={active(mobileExtra.href) || ["/attendance", "/medication", "/pickup"].some((h) => path.startsWith(h)) ? "page" : undefined}>
+              <Icon name={mobileExtra.icon} size={24} />
+              <span>{mobileExtra.label}</span>
+            </Link>
+          </li>
+        )}
         {/* 기관이 켠 메뉴(투약·귀가·출석): 넓은 화면 왼쪽 메뉴에만. 휴대폰은 홈 카드로 들어간다 */}
         {extra.map((t, i) => (
           <li key={t.href} className={`${s.navExtra} ${i === 0 ? s.navExtraFirst : ""}`}>

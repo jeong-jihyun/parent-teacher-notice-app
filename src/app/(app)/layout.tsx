@@ -17,7 +17,7 @@ async function AppNav() {
       o?.f?.pickup && { href: "/pickup", label: "귀가", icon: "users" },
     ].filter(Boolean) as Tab[];
   }
-  return <Nav extra={extra} />;
+  return <Nav extra={extra} mobileExtra={extra.length ? { href: "/care", label: "돌봄", icon: "shield" } : undefined} />;
 }
 
 export default function AppLayout({ children }: LayoutProps<"/">) {

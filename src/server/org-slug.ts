@@ -6,7 +6,7 @@ import { assertOperator, RuleError } from "./orgs";
 
 /** 앱의 다른 화면 주소와 겹치면 안 되는 이름 */
 export const RESERVED = new Set([
-  "admin", "album", "announcements", "api", "attendance", "calendar", "go", "medication", "pickup", "welcome", "letters", "login", "logout", "messages", "my", "n", "notices",
+  "admin", "album", "announcements", "api", "attendance", "calendar", "care", "go", "medication", "pickup", "welcome", "letters", "login", "logout", "messages", "my", "n", "notices",
   "operator", "reset", "signup", "start", "illust", "icon", "favicon", "apple-icon", "robots", "sitemap", "manifest", "static", "public", "www", "app",
 ]);
 

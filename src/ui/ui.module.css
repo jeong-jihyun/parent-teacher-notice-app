@@ -390,3 +390,4 @@
   .navExtra { display: block; }
   .navExtraFirst { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 }
+@media (min-width: 520px) { .navMobileOnly { display: none; } }
