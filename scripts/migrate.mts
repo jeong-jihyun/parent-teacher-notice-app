@@ -8,7 +8,13 @@ if (!url) {
   console.log("[migrate] DATABASE_URL 없음 — 건너뜀");
   process.exit(0);
 }
-const pool = new Pool({ connectionString: url });
-await migrate(drizzle({ client: pool }), { migrationsFolder: "./drizzle" });
-await pool.end();
-console.log("[migrate] 완료");
+async function main(connectionString: string) {
+  const pool = new Pool({ connectionString });
+  await migrate(drizzle({ client: pool }), { migrationsFolder: "./drizzle" });
+  await pool.end();
+  console.log("[migrate] 완료");
+}
+main(url).catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
