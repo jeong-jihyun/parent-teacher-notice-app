@@ -1,4 +1,5 @@
 import { NoticeBody } from "@/features/NoticeBody";
+import { inlinePhotoKeys } from "@/lib/rich-text";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { markRead } from "@/app/actions";
@@ -15,7 +16,8 @@ export async function NoticeDetail({ id, back, title }: { id: number; back: stri
   const v = Number.isInteger(id) ? await noticeDetail(id, role) : null;
   if (!v) notFound();
   const { notice: n, photos } = v;
-  const [first, ...rest] = photos;
+  const inline = inlinePhotoKeys(n.bodyHtml);
+  const [first, ...rest] = photos.filter((ph) => !inline.has(ph.key)); // 본문에 넣은 사진은 본문에서만 보여 준다
 
   return (
     <article>

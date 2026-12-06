@@ -22,7 +22,9 @@ describe("DrizzleRepo + 엔진(Postgres)", () => {
 
     const repo = new DrizzleRepo(db, org, "owner");
     const store = new MemoryPhotoStore();
-    const r = await publish(repo, store, { className: "햇살반", title: "숲 체험", body: "즐거웠어요", photos: [{ name: "a.jpg", data: await jpeg() }], kidsInPhotos: ["가짜아이1"] });
+    const r = await publish(repo, store, { className: "햇살반", title: "숲 체험", body: "즐거웠어요", bodyHtml: '<p>즐거웠어요</p><img data-photo="0" /><img data-photo="5" />', photos: [{ name: "a.jpg", data: await jpeg() }], kidsInPhotos: ["가짜아이1"] });
+    const saved = await repo.noticeById(r.noticeId);
+    expect(saved?.bodyHtml).toBe(`<p>즐거웠어요</p><img data-photo-key="${r.photos[0].key}" /><img  />`);
     expect(r.guardians).toBe(2);
     expect(r.photos).toHaveLength(1);
 

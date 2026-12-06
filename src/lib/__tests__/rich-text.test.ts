@@ -20,3 +20,16 @@ describe("알림장 서식 본문 정제", () => {
     expect(htmlToText("<p>첫 줄</p><ul><li>물통</li><li>모자</li></ul><p>A &amp; B</p>")).toBe("첫 줄\n• 물통\n• 모자\nA & B");
   });
 });
+
+describe("본문 사진", () => {
+  it("앱이 관리하는 사진만 남기고 외부·data 이미지는 버린다", () => {
+    const out = sanitizeNoticeHtml('<img data-photo="0" src="blob:x"><img src="https://evil.test/a.png"><img src="data:image/png;base64,AAA"><img data-photo-key="notices/ab-c.jpg" onerror="x()">');
+    expect(out).toBe('<img data-photo="0" /><img data-photo-key="notices/ab-c.jpg" />');
+  });
+  it("저장된 열쇠를 권한에 맞춘 주소로 바꾼다", async () => {
+    const { withPhotoUrls, inlinePhotoKeys } = await import("../rich-text");
+    const html = '<p>a</p><img data-photo-key="notices/k1.jpg" />';
+    expect(withPhotoUrls(html, (k) => `/api/photos/${encodeURIComponent(k)}?t=T`)).toContain('src="/api/photos/notices%2Fk1.jpg?t=T"');
+    expect([...inlinePhotoKeys(html)]).toEqual(["notices/k1.jpg"]);
+  });
+});

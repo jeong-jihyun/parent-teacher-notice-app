@@ -8,6 +8,7 @@ import sanitizeHtml from "sanitize-html";
 export const TEXT_COLORS = ["#22304a", "#12868a", "#d64c55", "#e08a00", "#2f6fd6", "#8a4fd0"] as const;
 export const HIGHLIGHTS = ["#fff3b0", "#d9f4f3", "#fde2e7", "#e6f0ff"] as const;
 
+export const PHOTO_KEY = /^[A-Za-z0-9_\-./가-힣]{1,120}$/;
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
 const ALLOWED_COLORS = new Set<string>([...TEXT_COLORS, ...HIGHLIGHTS].map((c) => c.toLowerCase()));
 
@@ -25,8 +26,8 @@ const keepColor = (v: string) => {
 
 export function sanitizeNoticeHtml(html: string): string {
   const clean = sanitizeHtml(html, {
-    allowedTags: ["p", "br", "strong", "b", "em", "i", "u", "s", "h2", "h3", "ul", "ol", "li", "blockquote", "a", "span", "mark", "hr"],
-    allowedAttributes: { a: ["href", "target", "rel"], span: ["style"], mark: ["style", "data-color"] },
+    allowedTags: ["p", "br", "strong", "b", "em", "i", "u", "s", "h2", "h3", "ul", "ol", "li", "blockquote", "a", "span", "mark", "hr", "img"],
+    allowedAttributes: { a: ["href", "target", "rel"], span: ["style"], mark: ["style", "data-color"], img: ["data-photo", "data-photo-key"] },
     allowedSchemes: ["http", "https", "mailto", "tel"],
     allowedStyles: { span: { color: [/.*/] }, mark: { "background-color": [/.*/] } },
     transformTags: {
@@ -35,7 +36,10 @@ export function sanitizeNoticeHtml(html: string): string {
       i: "em",
       h1: "h2",
     },
-    exclusiveFilter: (frame) => frame.tag === "span" && !frame.attribs.style,
+    exclusiveFilter: (frame) =>
+      (frame.tag === "span" && !frame.attribs.style) ||
+      // 사진은 앱이 저장한 사진만(올릴 때: 순서 번호, 저장 뒤: 열쇠). 외부 주소·data: 이미지는 버린다.
+      (frame.tag === "img" && !/^\d{1,2}$/.test(frame.attribs["data-photo"] ?? "") && !PHOTO_KEY.test(frame.attribs["data-photo-key"] ?? "")),
   });
   // 허용하지 않은 색은 지운다
   return clean
@@ -63,4 +67,16 @@ export function htmlToText(html: string): string {
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** 본문에 들어간 사진 열쇠들(첨부 사진 목록에서 중복으로 보이지 않게) */
+export function inlinePhotoKeys(html: string | null | undefined): Set<string> {
+  return new Set([...(html ?? "").matchAll(/data-photo-key="([^"]+)"/g)].map((m) => m[1]));
+}
+
+/** 저장된 본문의 사진 열쇠 → 실제 주소(보는 사람 권한에 맞춘 주소를 만들어 넣는다) */
+export function withPhotoUrls(html: string, url: (key: string) => string): string {
+  return html.replace(/<img[^>]*data-photo-key="([^"]+)"[^>]*>/g, (_m, key: string) =>
+    PHOTO_KEY.test(key) ? `<img src="${url(key).replace(/"/g, "&quot;")}" alt="알림장 사진" loading="lazy">` : "",
+  );
 }

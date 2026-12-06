@@ -7,11 +7,12 @@ import ui from "@/ui/ui.module.css";
 import s from "./compose.module.css";
 import { RichEditor } from "./RichEditor";
 
-const MAX_PHOTOS = 3;
+const MAX_PHOTOS = 10;
 const MAX_BYTES = 8 * 1024 * 1024;
-const SEND_SIDE = 1600; // 서버 한도(4MB)에 3장이 들어가도록 보내기 전에 줄임. 서버에서 다시 1280px·EXIF 제거.
+const SEND_SIDE = 1280; // 서버 한도(4MB)에 10장이 들어가도록 보내기 전에 줄임. 서버에서 다시 EXIF 제거.
 
-type Photo = { file: File; url: string };
+type Photo = { id: string; file: File; url: string };
+let seq = 0;
 
 async function shrink(file: File): Promise<File> {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -23,7 +24,7 @@ async function shrink(file: File): Promise<File> {
   canvas.height = h;
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
   const type = file.type === "image/png" ? "image/png" : "image/jpeg";
-  const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("변환 실패"))), type, 0.88));
+  const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("변환 실패"))), type, 0.85));
   return new File([blob], file.name.replace(/\.[^.]+$/, type === "image/png" ? ".png" : ".jpg"), { type });
 }
 
@@ -46,7 +47,7 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
   const needKids = photos.length > 0 && picked.length === 0;
   const canPost = title.trim() && body.trim() && [...body].length <= 2000 && !blocked.length && !needKids && !pending;
 
-  async function addFiles(list: FileList | null) {
+  async function addFiles(list: FileList | File[] | null): Promise<Photo[]> {
     setPhotoError(null);
     const files = Array.from(list ?? []);
     const room = MAX_PHOTOS - photos.length;
@@ -63,13 +64,14 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
       }
       try {
         const small = await shrink(f);
-        next.push({ file: small, url: URL.createObjectURL(small) });
+        next.push({ id: `p${++seq}`, file: small, url: URL.createObjectURL(small) });
       } catch {
         setPhotoError(`사진을 읽을 수 없어요: ${f.name}`);
       }
     }
     setPhotos((p) => [...p, ...next]);
     if (fileRef.current) fileRef.current.value = "";
+    return next;
   }
 
   function submit() {
@@ -78,7 +80,12 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
     fd.set("kind", kind);
     fd.set("title", title);
     fd.set("body", body);
-    fd.set("bodyHtml", bodyHtml);
+    // 본문 속 사진: 화면용 임시 번호 → 보내는 사진 순서 번호. 빠진 사진은 본문에서도 뺀다.
+    const order = new Map(photos.map((p, i) => [p.id, i]));
+    fd.set(
+      "bodyHtml",
+      bodyHtml.replace(/<img[^>]*data-photo="([^"]+)"[^>]*>/g, (_m, id: string) => (order.has(id) ? `<img data-photo="${order.get(id)}">` : "")),
+    );
     fd.set("items", items);
     if (important) fd.set("important", "1");
     photos.forEach((p) => fd.append("photos", p.file));
@@ -114,6 +121,7 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
       <div className={s.field}>
         <span className={s.label}>내용</span>
         <RichEditor
+          onImages={async (files) => (await addFiles(files)).map((p) => ({ id: p.id, url: p.url }))}
           placeholder="오늘은 날씨가 좋아 바깥놀이를 진행했습니다."
           maxChars={2000}
           length={[...body].length}
@@ -140,7 +148,7 @@ export function ComposeForm({ className, classId, kind = "notice", kids }: { cla
 
       <div className={s.field}>
         <span className={s.label}>
-          사진 첨부 <span className={s.optional}>(최대 {MAX_PHOTOS}장)</span>
+          사진 <span className={s.optional}>(본문에 넣은 사진 포함 최대 {MAX_PHOTOS}장)</span>
         </span>
         <div className={s.photos}>
           {photos.map((p, i) => (

@@ -85,8 +85,12 @@ export async function publish(repo: Repo, photoStore: PhotoStore, input: Publish
       const key = await photoStore.put(baseName(c.name), c.photo.format, c.photo.data);
       stored.push({ key, format: c.photo.format, width: c.photo.width, height: c.photo.height, bytes: c.photo.data.byteLength });
     }
+    // 본문 속 사진(data-photo="순서")을 저장된 사진 열쇠로 바꾼다. 주소는 보여 줄 때 권한에 맞춰 만든다.
+    const bodyHtml = input.bodyHtml
+      ? input.bodyHtml.replace(/data-photo="(\d+)"/g, (_m, i: string) => (stored[Number(i)] ? `data-photo-key="${stored[Number(i)].key}"` : ""))
+      : null;
     saved = await repo.transaction(async (tx) => {
-      const n = await tx.insertNotice({ classId: cls.id, kind: input.kind ?? "notice", title, body, bodyHtml: input.bodyHtml ?? null, items, important: !!input.important, author: input.author?.trim() || null, photos: stored, created });
+      const n = await tx.insertNotice({ classId: cls.id, kind: input.kind ?? "notice", title, body, bodyHtml, items, important: !!input.important, author: input.author?.trim() || null, photos: stored, created });
       const ds = [];
       for (const g of guardians) {
         ds.push({ guardian: g, row: await tx.insertDelivery({ noticeId: n.id, guardianId: g.id, token: newToken(), status: "queued", readAt: null }) });

@@ -27,3 +27,5 @@
 .content a { color: var(--teal-strong); text-decoration: underline; }
 .content mark { border-radius: 4px; padding: 0 2px; }
 .content :global(p.is-editor-empty:first-child)::before { content: attr(data-placeholder); color: var(--muted); float: left; height: 0; pointer-events: none; }
+.content :global(img.notice-photo) { display: block; max-width: 100%; height: auto; border-radius: 14px; margin: 8px 0; }
+.content :global(img.notice-photo.ProseMirror-selectednode) { outline: 3px solid var(--teal); }

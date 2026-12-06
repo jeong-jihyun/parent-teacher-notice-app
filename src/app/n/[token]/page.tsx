@@ -1,4 +1,5 @@
 import { NoticeBody } from "@/features/NoticeBody";
+import { inlinePhotoKeys } from "@/lib/rich-text";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import s from "@/app/(app)/screens.module.css";
@@ -28,7 +29,8 @@ async function Opened({ params }: { params: PageProps<"/n/[token]">["params"] })
     if (!(e instanceof NoticeError)) throw e;
   }
   if (!n) return <InvalidLink />;
-  const [first, ...rest] = n.photos;
+  const inline = inlinePhotoKeys(n.bodyHtml);
+  const [first, ...rest] = n.photos.filter((ph) => !inline.has(ph.key));
   return (
     <div className={`${s.pad} ${s.stack} ${s.wrap}`}>
       <div>
@@ -48,7 +50,7 @@ async function Opened({ params }: { params: PageProps<"/n/[token]">["params"] })
           ))}
         </div>
       )}
-      <NoticeBody body={n.body} bodyHtml={n.bodyHtml} />
+      <NoticeBody body={n.body} bodyHtml={n.bodyHtml} token={token} />
       {n.items && (
         <div className={s.items}>
           <span className={s.itemsCheck}>

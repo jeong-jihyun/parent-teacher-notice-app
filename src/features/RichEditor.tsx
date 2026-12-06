@@ -6,11 +6,32 @@ import StarterKit from "@tiptap/starter-kit";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
 import { Placeholder } from "@tiptap/extensions";
-import { useState } from "react";
+import Image from "@tiptap/extension-image";
+import { useEffect, useRef, useState } from "react";
 import { HIGHLIGHTS, TEXT_COLORS } from "@/lib/rich-text";
 import s from "./editor.module.css";
 
-type Props = { placeholder?: string; onChange: (html: string, text: string) => void; maxChars: number; length: number };
+type Added = { id: string; url: string };
+type Props = {
+  placeholder?: string;
+  onChange: (html: string, text: string) => void;
+  /** 사진 파일을 받아 첨부 목록에 넣고(동의 확인·EXIF 제거는 올릴 때 서버에서) 화면용 주소를 돌려준다 */
+  onImages: (files: File[]) => Promise<Added[]>;
+  maxChars: number;
+  length: number;
+};
+
+/** 본문 사진: 앱이 관리하는 사진(data-photo)만 받는다. 다른 사이트 사진 주소는 붙여넣어도 들어가지 않는다. */
+const PhotoImage = Image.extend({
+  addAttributes() {
+    return { ...this.parent?.(), "data-photo": { default: null } };
+  },
+  parseHTML() {
+    return [{ tag: "img[data-photo]" }];
+  },
+}).configure({ inline: false, allowBase64: false, HTMLAttributes: { class: "notice-photo" } });
+
+const imageFiles = (list: FileList | null | undefined) => Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
 
 const COLOR_NAME: Record<string, string> = {
   "#22304a": "기본(남색)", "#12868a": "청록", "#d64c55": "빨강", "#e08a00": "주황", "#2f6fd6": "파랑", "#8a4fd0": "보라",
@@ -25,7 +46,13 @@ function Btn({ on, label, onClick, children, disabled }: { on?: boolean; label: 
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+function insertImages(editor: Editor, added: Added[]) {
+  if (!added.length) return;
+  editor.chain().focus().insertContent(added.flatMap((a) => [{ type: "image", attrs: { src: a.url, alt: "", "data-photo": a.id } }, { type: "paragraph" }])).run();
+}
+
+function Toolbar({ editor, onImages }: { editor: Editor; onImages: Props["onImages"] }) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const st = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -73,6 +100,19 @@ function Toolbar({ editor }: { editor: Editor }) {
         >
           🔗
         </Btn>
+        <Btn label="사진 넣기" onClick={() => fileRef.current?.click()}>📷</Btn>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png"
+          multiple
+          hidden
+          onChange={async (e) => {
+            const files = imageFiles(e.target.files);
+            e.target.value = "";
+            insertImages(editor, await onImages(files));
+          }}
+        />
         <span className={s.sep} />
         <Btn label="되돌리기" disabled={!st.undo} onClick={() => c.undo().run()}>↶</Btn>
         <Btn label="다시 하기" disabled={!st.redo} onClick={() => c.redo().run()}>↷</Btn>
@@ -116,7 +156,8 @@ function Toolbar({ editor }: { editor: Editor }) {
   );
 }
 
-export function RichEditor({ placeholder, onChange, maxChars, length }: Props) {
+export function RichEditor({ placeholder, onChange, onImages, maxChars, length }: Props) {
+  const imagesRef = useRef(onImages);
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -125,14 +166,37 @@ export function RichEditor({ placeholder, onChange, maxChars, length }: Props) {
       Color,
       Highlight.configure({ multicolor: true }),
       Placeholder.configure({ placeholder: placeholder ?? "" }),
+      PhotoImage,
     ],
-    editorProps: { attributes: { class: s.content, "aria-label": "내용", "aria-multiline": "true", role: "textbox" } },
+    editorProps: {
+      // 사진 붙여넣기·끌어다 놓기 → 첨부 목록에 넣고 본문에 표시
+      handlePaste: (_view, event) => {
+        const files = imageFiles(event.clipboardData?.files);
+        if (!files.length) return false;
+        event.preventDefault();
+        void imagesRef.current(files).then((a) => editorRef.current && insertImages(editorRef.current, a));
+        return true;
+      },
+      handleDrop: (_view, event) => {
+        const files = imageFiles((event as DragEvent).dataTransfer?.files);
+        if (!files.length) return false;
+        event.preventDefault();
+        void imagesRef.current(files).then((a) => editorRef.current && insertImages(editorRef.current, a));
+        return true;
+      },
+      attributes: { class: s.content, "aria-label": "내용", "aria-multiline": "true", role: "textbox" },
+    },
     onUpdate: ({ editor: e }) => onChange(e.getHTML(), e.getText({ blockSeparator: "\n" })),
   });
+  const editorRef = useRef<Editor | null>(null);
+  useEffect(() => {
+    imagesRef.current = onImages;
+    editorRef.current = editor;
+  }, [onImages, editor]);
 
   return (
     <div className={s.box} data-over={length > maxChars || undefined}>
-      {editor ? <Toolbar editor={editor} /> : <div className={s.toolbar} />}
+      {editor ? <Toolbar editor={editor} onImages={onImages} /> : <div className={s.toolbar} />}
       <EditorContent editor={editor} className={s.area} />
     </div>
   );
