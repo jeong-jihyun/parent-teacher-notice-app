@@ -62,7 +62,16 @@ export function ComposeForm({
 
   const blocked = useMemo(() => picked.filter((k) => !kids.find((x) => x.child === k)?.photoOk), [picked, kids]);
   const needKids = newPhotos.length > 0 && picked.length === 0;
-  const canPost = title.trim() && body.trim() && [...body].length <= 2000 && !blocked.length && !needKids && !pending;
+  // 게시하기가 꺼져 있을 때 이유를 바로 알려 준다
+  const reasons = [
+    !kids.length && "이 반에 원아가 없어요. 관리 화면에서 원아 명단을 먼저 넣어 주세요.",
+    !title.trim() && "제목을 적어 주세요.",
+    !body.trim() && "내용을 적어 주세요.",
+    [...body].length > 2000 && "내용이 2,000자를 넘었어요.",
+    needKids && "사진에 나온 아이를 골라 주세요(사진 속 아이 칸).",
+    blocked.length > 0 && `사진 공개에 동의하지 않은 아이가 있어요: ${blocked.join(", ")}`,
+  ].filter(Boolean) as string[];
+  const canPost = !reasons.length && !pending;
 
   async function addFiles(list: FileList | File[] | null): Promise<Photo[]> {
     setPhotoError(null);
@@ -201,6 +210,8 @@ export function ComposeForm({
       {newPhotos.length > 0 && (
         <div className={s.field}>
           <span className={s.label}>{edit ? "새로 넣은 사진 속 아이" : "사진 속 아이"}</span>
+          <p className={s.hint}>사진에 나온 아이를 모두 눌러 주세요. 동의하지 않은 아이는 회색으로 보여요.</p>
+          {!kids.length && <p className={s.error}>이 반에 등록된 원아가 없어요. 관리 화면에서 원아 명단을 먼저 넣어 주세요.</p>}
           <div className={s.chips} role="group" aria-label="사진에 나온 아이 선택">
             {kids.map((k) => {
               const on = picked.includes(k.child);
@@ -215,6 +226,7 @@ export function ComposeForm({
                 >
                   {on && <Icon name="check" size={14} stroke={2.8} />}
                   {k.child}
+                  {!k.photoOk && <span className={s.noConsent}>미동의</span>}
                 </button>
               );
             })}
@@ -235,7 +247,7 @@ export function ComposeForm({
                   : `선택한 아이 ${picked.length}명 모두 사진 공개에 동의했어요.`}
             </p>
           </div>
-          <span className={s.toggle} data-on={!blocked.length && !needKids} aria-hidden="true" />
+          <span className={s.statusPill} data-ok={!blocked.length && !needKids}>{blocked.length ? "게시 불가" : needKids ? "아이 선택 필요" : "확인 완료"}</span>
         </div>
       )}
 
@@ -250,6 +262,13 @@ export function ComposeForm({
         <Icon name="send" size={20} />
         {pending ? (edit ? "저장 중…" : "게시 중…") : edit ? "고친 내용 저장" : "게시하기"}
       </button>
+      {!pending && reasons.length > 0 && (
+        <ul className={s.reasons} aria-live="polite">
+          {reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      )}
 
       {confirming && (
         <div className={s.sheetBack} onClick={() => setConfirming(false)}>
