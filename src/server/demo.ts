@@ -11,6 +11,7 @@ import * as o from "./orgs";
 import { hashPassword } from "./password";
 
 export const DEMO_ORG = "체험어린이집";
+export const DEMO_SLUG = "demo-kids";
 const ROLES = [
   { id: "demo-admin", name: "테스트 원장", email: "admin@dajeong.test", role: "원장(관리자)" },
   { id: "demo-teacher", name: "테스트 선생님", email: "teacher@dajeong.test", role: "선생님 · 햇살반" },
@@ -39,6 +40,7 @@ export async function makeDemoAccounts(db: Db, operatorId: string) {
     await o.createOrgDirect(db, operatorId, DEMO_ORG, "daycare", ROLES[0].email);
     [org] = await db.select().from(t.orgs).where(eq(t.orgs.name, DEMO_ORG));
   }
+  if (!org.slug) await db.update(t.orgs).set({ slug: DEMO_SLUG }).where(eq(t.orgs.id, org.id));
   const ids: string[] = [];
   for (const [i, u] of ROLES.entries()) ids.push(await upsertUser(db, u, pws[i]));
   await o.claimEmailInvites(db, ids[0], ROLES[0].email);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import {
   addChild, addChildrenBulk, addCoAdmin, adminOverview, createClass, createInvite, KIND_LABEL,
@@ -84,6 +85,7 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
   const pendingTeachers = o.openInvites.filter((i) => i.kind === "teacher" && i.email);
   const f = o.org.features;
   const today = todayKst();
+  const host = (await headers()).get("host") ?? "parent-teacher-notice-app.vercel.app";
   const active = o.teachers.filter((x) => x.status === "active");
   const left = o.teachers.filter((x) => x.status === "left");
   return (
@@ -91,6 +93,11 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
       <p className={p.row} style={{ justifyContent: "space-between" }}>
         <span className={p.muted}>{o.org.name} · {KIND_LABEL[o.org.kind]} · {v.isOperator ? "최고관리자" : o.me.isOwner ? "대표 관리자" : "관리자"}</span>
         {v.isOperator && <Link className={p.back} href="/operator">← 최고관리자 화면</Link>}
+      </p>
+      <p className={p.msg} style={{ background: "#eef8f8" }}>
+        🔗 우리 기관 전용 입구:{" "}
+        {o.org.slug ? <b style={{ userSelect: "all" }}>{`${host}/${o.org.slug}`}</b> : <span className={p.muted}>아직 없어요(최고관리자에게 주소를 정해 달라고 하세요)</span>}
+        {o.org.slug && <><br /><span className={p.muted}>이 주소를 선생님·학부모님께 보내면 로그인 후 우리 기관 화면으로 바로 들어와요.</span></>}
       </p>
       <p className={p.muted}>순서: ① 반 만들기 → ② 선생님 등록·담당 반 체크 → ③ 원아 넣기·보호자 등록 → 홈에서 알림장 쓰기</p>
       {ok && <p className={p.msg} role="status">{ok}</p>}

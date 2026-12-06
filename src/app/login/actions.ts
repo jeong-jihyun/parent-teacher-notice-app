@@ -10,7 +10,7 @@ import { normEmail, requestEmailCode, resetPasswordWithCode, signUpWithCode } fr
 import { sendEmail } from "@/server/send";
 import { emailCodeMail } from "@/server/send/templates";
 
-const safeNext = (v: FormDataEntryValue | null) => (typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : "/");
+const safeNext = (v: FormDataEntryValue | null) => (typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : "/go");
 const fail = (path: string, msg: string): never => redirect(`${path}?err=${encodeURIComponent(msg)}`);
 const COOKIE = { path: "/", httpOnly: true, secure: true, sameSite: "lax" as const, maxAge: 15 * 60 };
 

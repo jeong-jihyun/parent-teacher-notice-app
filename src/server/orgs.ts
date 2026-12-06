@@ -112,7 +112,7 @@ export async function assertOperator(db: Db, userId: string) {
 
 export async function listOrgsForOperator(db: Db) {
   return db
-    .select({ id: t.orgs.id, name: t.orgs.name, kind: t.orgs.kind, status: t.orgs.status, createdAt: t.orgs.createdAt, requester: t.users.name, email: t.users.email })
+    .select({ id: t.orgs.id, name: t.orgs.name, kind: t.orgs.kind, status: t.orgs.status, slug: t.orgs.slug, createdAt: t.orgs.createdAt, requester: t.users.name, email: t.users.email })
     .from(t.orgs)
     .innerJoin(t.users, eq(t.users.id, t.orgs.requestedBy))
     .orderBy(t.orgs.createdAt);

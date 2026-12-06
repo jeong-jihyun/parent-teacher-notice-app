@@ -22,3 +22,5 @@
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .steps { font-size: 13px; color: var(--teal-strong); font-weight: 700; margin: 0 0 12px; }
 .ok { background: var(--mint); color: var(--teal-strong); border-radius: 12px; padding: 10px; font-size: 13px; margin-bottom: 12px; }
+.orgKind { margin: 6px 0 0; font-size: 13px; font-weight: 800; color: var(--teal-strong); letter-spacing: .02em; }
+.linkBtn { background: none; border: 0; color: var(--teal-strong); font: 600 13px var(--font); text-decoration: underline; cursor: pointer; padding: 4px; }

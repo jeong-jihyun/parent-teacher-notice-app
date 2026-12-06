@@ -8,6 +8,8 @@ import { createOrgDirect, decideOrg, KIND_LABEL, listOrgsForOperator } from "@/s
 import { CTX_COOKIE, getUser } from "@/server/viewer";
 import { GB, grantMedia, grantsOverview, MAX_GRANTS, revokeMedia } from "@/server/media";
 import { r2Check } from "@/server/r2";
+import { cleanSlug, setOrgSlug } from "@/server/org-slug";
+import { headers } from "next/headers";
 import { run } from "@/server/form";
 import { DemoAccounts } from "./DemoAccounts";
 import p from "@/ui/panel.module.css";
@@ -31,9 +33,23 @@ async function createOrg(formData: FormData) {
   const u = await getUser();
   if (!u) redirect("/login");
   await run(back(formData), async () => {
-    await createOrgDirect(getDb(), u.id, String(formData.get("name") ?? ""), String(formData.get("kind")) as OrgKind, String(formData.get("owner") ?? ""));
+    const slugIn = String(formData.get("slug") ?? "");
+    if (slugIn.trim()) cleanSlug(slugIn); // 주소부터 확인(틀리면 기관도 만들지 않음)
+    const id = await createOrgDirect(getDb(), u.id, String(formData.get("name") ?? ""), String(formData.get("kind")) as OrgKind, String(formData.get("owner") ?? ""));
+    const slug = slugIn.trim() ? await setOrgSlug(getDb(), u.id, id, slugIn) : null;
     revalidatePath("/", "layout");
-    return "기관을 등록했어요. 아래 목록에서 ‘관리하기’를 눌러 반·선생님·원아를 등록하세요.";
+    return `기관을 등록했어요.${slug ? ` 전용 입구: /${slug}` : ""} 아래 목록에서 ‘관리하기’를 눌러 반·선생님·원아를 등록하세요.`;
+  });
+}
+
+async function saveSlug(formData: FormData) {
+  "use server";
+  const u = await getUser();
+  if (!u) redirect("/login");
+  await run(back(formData), async () => {
+    const slug = await setOrgSlug(getDb(), u.id, Number(formData.get("orgId")), String(formData.get("slug") ?? ""));
+    revalidatePath("/", "layout");
+    return slug ? `전용 입구 주소를 /${slug} 로 정했어요.` : "전용 입구 주소를 지웠어요.";
   });
 }
 
@@ -69,6 +85,7 @@ const STATUS: Record<string, string> = { pending: "승인 대기", active: "이�
 
 export async function OperatorPanel({ backTo }: { backTo: string }) {
   const orgs = await listOrgsForOperator(getDb());
+  const host = (await headers()).get("host") ?? "parent-teacher-notice-app.vercel.app";
   const pending = orgs.filter((o) => o.status === "pending");
   const active = orgs.filter((o) => o.status === "active");
   const others = orgs.filter((o) => o.status !== "pending" && o.status !== "active");
@@ -111,6 +128,7 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
             {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <input className={p.input} name="owner" type="email" placeholder="대표 관리자 이메일 (선택)" />
+          <input className={p.input} name="slug" placeholder="전용 입구 주소 (선택, 영어: haessal)" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           <button className={p.btn}>기관 등록</button>
         </form>
       </section>
@@ -162,12 +180,24 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
         <p className={p.muted}>‘관리하기’를 누르면 그 기관의 관리 화면으로 들어가서 반 만들기, 선생님 등록, 원아 명단·보호자 등록을 할 수 있어요.</p>
         <ul className={p.list}>
           {active.map((o) => (
-            <li key={o.id}>
-              <span className={p.grow}>{o.name}</span>
-              <span className={p.tag}>{KIND_LABEL[o.kind]}</span>
+            <li key={o.id} style={{ flexWrap: "wrap" }}>
+              <span className={p.grow}>
+                {o.name} <span className={p.tag}>{KIND_LABEL[o.kind]}</span>
+                <br />
+                <span className={p.muted}>
+                  전용 입구: {o.slug ? <a href={`/${o.slug}`} target="_blank" rel="noreferrer">{`${host}/${o.slug}`}</a> : "아직 없음"}
+                </span>
+              </span>
               <form action={manage}>
                 <input type="hidden" name="orgId" value={o.id} />
                 <button className={`${p.btn} ${p.small}`}>관리하기</button>
+              </form>
+              <form action={saveSlug} className={p.row} style={{ flexBasis: "100%" }}>
+                <input type="hidden" name="orgId" value={o.id} />
+                <input type="hidden" name="back" value={backTo} />
+                <span className={p.muted}>/</span>
+                <input className={`${p.input} ${p.small}`} style={{ height: 36, flex: 1, minWidth: 0 }} name="slug" defaultValue={o.slug ?? ""} placeholder="주소 이름 (영어: haessal)" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label={`${o.name} 전용 입구 주소`} />
+                <button className={`${p.btn} ${p.small} ${p.ghost}`}>주소 저장</button>
               </form>
             </li>
           ))}

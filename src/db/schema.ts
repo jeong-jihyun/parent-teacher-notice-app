@@ -73,6 +73,7 @@ export const orgs = pgTable("orgs", {
   status: text().$type<OrgStatus>().notNull().default("pending"),
   features: jsonb().$type<OrgFeatures>().notNull(),
   requestedBy: text("requested_by").notNull().references(() => users.id),
+  slug: text().unique(), // 전용 입구 주소: /haessal
   createdAt: now(),
   decidedAt: timestamp("decided_at", { withTimezone: true, mode: "string" }),
 });
