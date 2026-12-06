@@ -63,7 +63,7 @@ export async function getMembership(db: Db, userId: string): Promise<Membership>
     .select({ orgId: t.orgs.id, orgName: t.orgs.name })
     .from(t.orgTeachers)
     .innerJoin(t.orgs, eq(t.orgs.id, t.orgTeachers.orgId))
-    .where(and(eq(t.orgTeachers.userId, userId), eq(t.orgs.status, "active")));
+    .where(and(eq(t.orgTeachers.userId, userId), eq(t.orgTeachers.status, "active"), eq(t.orgs.status, "active")));
   const myClasses = await db
     .select({ classId: t.classTeachers.classId, orgId: t.classes.orgId })
     .from(t.classTeachers)
@@ -167,7 +167,7 @@ export async function canWriteClass(db: Db, userId: string, classId: number) {
 export async function isStaff(db: Db, userId: string, orgId: number) {
   const a = await db.select().from(t.orgAdmins).where(and(eq(t.orgAdmins.orgId, orgId), eq(t.orgAdmins.userId, userId)));
   if (a.length || (await isOperatorUser(db, userId))) return true;
-  const b = await db.select().from(t.orgTeachers).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, userId)));
+  const b = await db.select().from(t.orgTeachers).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, userId), eq(t.orgTeachers.status, "active")));
   return b.length > 0;
 }
 
@@ -193,6 +193,7 @@ export async function setTeacherClass(db: Db, by: string, orgId: number, teacher
   await classInOrg(db, classId, orgId);
   const [m] = await db.select().from(t.orgTeachers).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, teacherId)));
   if (!m) throw new RuleError("이 기관의 선생님이 아니에요");
+  if (on && m.status !== "active") throw new RuleError("퇴사한 선생님에게는 반을 배정할 수 없어요");
   if (on) await db.insert(t.classTeachers).values({ classId, userId: teacherId }).onConflictDoNothing();
   else await db.delete(t.classTeachers).where(and(eq(t.classTeachers.classId, classId), eq(t.classTeachers.userId, teacherId)));
 }
@@ -231,6 +232,14 @@ export async function setConsent(db: Db, by: string, childId: number, photoOk: b
 
 // ===== 초대 코드 =====
 const DAY = 86_400_000;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** 오늘(한국 시간) YYYY-MM-DD */
+export const todayKst = (now = Date.now()) => new Date(now + 9 * 3_600_000).toISOString().slice(0, 10);
+function cleanDate(v: string | undefined, label: string) {
+  const d = (v ?? "").trim() || todayKst();
+  if (!DATE_RE.test(d) || Number.isNaN(Date.parse(d))) throw new RuleError(`${label}을 YYYY-MM-DD 형식으로 적어 주세요`);
+  return d;
+}
 
 export async function createInvite(db: Db, by: string, orgId: number, kind: "teacher" | "guardian", childId?: number) {
   await assertAdmin(db, by, orgId);
@@ -267,7 +276,10 @@ export async function redeemInvite(db: Db, userId: string, rawCode: string, disp
     } else if (inv.kind === "teacher") {
       const name = displayName.trim() || inv.displayName || "";
       if (!name || name.length > 20) throw new RuleError("선생님 이름을 1~20자로 적어 주세요");
-      await tx.insert(t.orgTeachers).values({ orgId: inv.orgId, userId, displayName: name }).onConflictDoNothing();
+      await tx
+        .insert(t.orgTeachers)
+        .values({ orgId: inv.orgId, userId, displayName: name, joinedOn: inv.joinedOn ?? todayKst() })
+        .onConflictDoUpdate({ target: [t.orgTeachers.orgId, t.orgTeachers.userId], set: { status: "active", leftOn: null, displayName: name } });
     } else {
       const upd = await tx
         .update(t.children)
@@ -286,7 +298,7 @@ export async function addCoAdmin(db: Db, by: string, orgId: number, teacherId: s
   const me = await assertAdmin(db, by, orgId);
   if (!me.isOwner) throw new RuleError("대표 관리자만 관리자를 추가할 수 있어요");
   const [m] = await db.select().from(t.orgTeachers).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, teacherId)));
-  if (!m) throw new RuleError("이 기관의 선생님 중에서 고를 수 있어요");
+  if (!m || m.status !== "active") throw new RuleError("재직 중인 선생님 중에서 고를 수 있어요");
   await db.insert(t.orgAdmins).values({ orgId, userId: teacherId, title: title.trim() || "관리자" }).onConflictDoNothing();
 }
 
@@ -312,8 +324,9 @@ export async function adminOverview(db: Db, by: string, orgId: number) {
   const [org] = await db.select().from(t.orgs).where(eq(t.orgs.id, orgId));
   const classes = await db.select({ id: t.classes.id, name: t.classes.name }).from(t.classes).where(eq(t.classes.orgId, orgId)).orderBy(t.classes.id);
   const teachers = await db
-    .select({ userId: t.orgTeachers.userId, name: t.orgTeachers.displayName })
+    .select({ userId: t.orgTeachers.userId, name: t.orgTeachers.displayName, status: t.orgTeachers.status, joinedOn: t.orgTeachers.joinedOn, leftOn: t.orgTeachers.leftOn, photoKey: t.users.photoKey })
     .from(t.orgTeachers)
+    .innerJoin(t.users, eq(t.users.id, t.orgTeachers.userId))
     .where(eq(t.orgTeachers.orgId, orgId))
     .orderBy(t.orgTeachers.createdAt);
   const ct = classes.length
@@ -325,7 +338,7 @@ export async function adminOverview(db: Db, by: string, orgId: number) {
     .where(and(eq(t.children.orgId, orgId), eq(t.children.active, true)))
     .orderBy(t.children.classId, t.children.name);
   const openInvites = await db
-    .select({ code: t.invites.code, kind: t.invites.kind, childId: t.invites.childId, expiresAt: t.invites.expiresAt, email: t.invites.email, displayName: t.invites.displayName })
+    .select({ code: t.invites.code, kind: t.invites.kind, childId: t.invites.childId, expiresAt: t.invites.expiresAt, email: t.invites.email, displayName: t.invites.displayName, joinedOn: t.invites.joinedOn })
     .from(t.invites)
     .where(and(eq(t.invites.orgId, orgId), isNull(t.invites.usedBy), gt(t.invites.expiresAt, new Date().toISOString())))
     .orderBy(t.invites.createdAt);
@@ -388,17 +401,21 @@ export async function createOrgDirect(db: Db, operatorId: string, name: string, 
 }
 
 /** 선생님 직접 등록: 이메일 + 이름. 그 이메일로 로그인하면 자동으로 선생님이 되고, 반도 미리 배정할 수 있다. */
-export async function registerTeacherByEmail(db: Db, by: string, orgId: number, email: string, displayName: string) {
+export async function registerTeacherByEmail(db: Db, by: string, orgId: number, email: string, displayName: string, joinedOn?: string) {
   await assertAdmin(db, by, orgId);
   const e = cleanEmail(email);
+  const joined = cleanDate(joinedOn, "입사일");
   const name = displayName.trim();
   if (!name || name.length > 20) throw new RuleError("선생님 이름을 1~20자로 적어 주세요");
   const [u] = await db.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, e));
   if (u) {
-    await db.insert(t.orgTeachers).values({ orgId, userId: u.id, displayName: name }).onConflictDoNothing();
+    await db
+      .insert(t.orgTeachers)
+      .values({ orgId, userId: u.id, displayName: name, joinedOn: joined })
+      .onConflictDoUpdate({ target: [t.orgTeachers.orgId, t.orgTeachers.userId], set: { status: "active", leftOn: null, displayName: name, joinedOn: joined } });
     return "joined" as const;
   }
-  await db.insert(t.invites).values({ code: newCode(), kind: "teacher", orgId, createdBy: by, email: e, displayName: name, expiresAt: new Date(Date.now() + 90 * DAY).toISOString() });
+  await db.insert(t.invites).values({ code: newCode(), kind: "teacher", orgId, createdBy: by, email: e, displayName: name, joinedOn: joined, expiresAt: new Date(Date.now() + 90 * DAY).toISOString() });
   return "pending" as const;
 }
 
@@ -429,7 +446,10 @@ export async function claimEmailInvites(db: Db, userId: string, email: string | 
     await db.transaction(async (tx) => {
       const kind = inv.kind;
       if (kind === "teacher") {
-        await tx.insert(t.orgTeachers).values({ orgId: inv.orgId, userId, displayName: inv.displayName ?? "선생님" }).onConflictDoNothing();
+        await tx
+          .insert(t.orgTeachers)
+          .values({ orgId: inv.orgId, userId, displayName: inv.displayName ?? "선생님", joinedOn: inv.joinedOn ?? todayKst() })
+          .onConflictDoUpdate({ target: [t.orgTeachers.orgId, t.orgTeachers.userId], set: { status: "active", leftOn: null, joinedOn: inv.joinedOn ?? todayKst() } });
       } else if (kind === "owner") {
         await tx.insert(t.orgAdmins).values({ orgId: inv.orgId, userId, isOwner: true, title: "원장" }).onConflictDoNothing();
       } else if (inv.childId) {
@@ -440,4 +460,41 @@ export async function claimEmailInvites(db: Db, userId: string, email: string | 
     n++;
   }
   return n;
+}
+
+
+// ===== 선생님 입사·퇴사 =====
+/** 퇴사 처리: 담당 반·관리자 권한을 모두 거두고 기관 화면 접근을 막는다. 쓴 알림장은 그대로 남는다. */
+export async function resignTeacher(db: Db, by: string, orgId: number, teacherId: string, leftOn?: string) {
+  await assertAdmin(db, by, orgId);
+  const day = cleanDate(leftOn, "퇴사일");
+  const [m] = await db.select().from(t.orgTeachers).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, teacherId)));
+  if (!m) throw new RuleError("이 기관의 선생님이 아니에요");
+  if (m.status === "left") throw new RuleError("이미 퇴사 처리된 선생님이에요");
+  if (m.joinedOn && day < m.joinedOn) throw new RuleError("퇴사일이 입사일보다 빨라요");
+  const [adm] = await db.select().from(t.orgAdmins).where(and(eq(t.orgAdmins.orgId, orgId), eq(t.orgAdmins.userId, teacherId)));
+  if (adm?.isOwner) throw new RuleError("대표 관리자는 대표를 다른 분께 넘긴 뒤 퇴사 처리할 수 있어요");
+  const cls = await db.select({ id: t.classes.id }).from(t.classes).where(eq(t.classes.orgId, orgId));
+  await db.transaction(async (tx) => {
+    await tx.update(t.orgTeachers).set({ status: "left", leftOn: day }).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, teacherId)));
+    if (cls.length) await tx.delete(t.classTeachers).where(and(eq(t.classTeachers.userId, teacherId), inArray(t.classTeachers.classId, cls.map((c) => c.id))));
+    if (adm) await tx.delete(t.orgAdmins).where(and(eq(t.orgAdmins.orgId, orgId), eq(t.orgAdmins.userId, teacherId)));
+  });
+}
+
+/** 재입사: 다시 재직 상태로(반은 새로 배정) */
+export async function rehireTeacher(db: Db, by: string, orgId: number, teacherId: string, joinedOn?: string) {
+  await assertAdmin(db, by, orgId);
+  const day = cleanDate(joinedOn, "입사일");
+  const [m] = await db.select().from(t.orgTeachers).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, teacherId)));
+  if (!m) throw new RuleError("이 기관의 선생님이 아니에요");
+  if (m.status === "active") throw new RuleError("이미 재직 중인 선생님이에요");
+  await db.update(t.orgTeachers).set({ status: "active", joinedOn: day, leftOn: null }).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, teacherId)));
+}
+
+/** 입사일 고치기 */
+export async function setJoinedOn(db: Db, by: string, orgId: number, teacherId: string, joinedOn: string) {
+  await assertAdmin(db, by, orgId);
+  const day = cleanDate(joinedOn, "입사일");
+  await db.update(t.orgTeachers).set({ joinedOn: day }).where(and(eq(t.orgTeachers.orgId, orgId), eq(t.orgTeachers.userId, teacherId)));
 }

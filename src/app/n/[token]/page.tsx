@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import s from "@/app/(app)/screens.module.css";
 import { NoticeError, openByToken } from "@/engine";
-import { TeacherFace } from "@/features/Illust";
+import { StaffAvatar } from "@/features/Avatar";
+import { noticeAuthor } from "@/server/avatar";
 import { getDb } from "@/db";
 import { DrizzleRepo, orgIdForToken } from "@/server/drizzle-repo";
 import { connection } from "next/server";
@@ -30,6 +31,7 @@ async function Opened({ params }: { params: PageProps<"/n/[token]">["params"] })
   }
   if (!n) return <InvalidLink />;
   const inline = inlinePhotoKeys(n.bodyHtml);
+  const author = await noticeAuthor(db, n.noticeId);
   const [first, ...rest] = n.photos.filter((ph) => !inline.has(ph.key));
   return (
     <div className={`${s.pad} ${s.stack} ${s.wrap}`}>
@@ -64,7 +66,7 @@ async function Opened({ params }: { params: PageProps<"/n/[token]">["params"] })
       )}
       {n.author && (
         <div className={s.author}>
-          <TeacherFace size={44} />
+          <StaffAvatar userId={author.userId} photoKey={author.photoKey} size={44} token={token} />
           <div>
             <p style={{ fontWeight: 700 }}>{n.author}</p>
             <p className={s.muted}>{fullDate(n.created)}</p>

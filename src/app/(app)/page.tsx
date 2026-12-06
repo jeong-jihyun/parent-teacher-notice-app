@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { KidFace, Sun, TeacherFace } from "@/features/Illust";
+import { KidFace, Sun } from "@/features/Illust";
+import { StaffAvatar } from "@/features/Avatar";
 import { requireViewer } from "@/server/viewer";
 import { givenName, greeting, relTime } from "@/lib/format";
 import { getRole } from "@/lib/role";
@@ -86,7 +87,7 @@ async function Home() {
         }
         select={
           <div className={s.childSelect}>
-            <TeacherFace />
+            <StaffAvatar userId={v.userId} photoKey={v.photoKey} />
             <span>
               {scope}
             </span>

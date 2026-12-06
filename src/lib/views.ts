@@ -1,6 +1,7 @@
 /** 화면용 데이터 묶음(로그인한 사용자 범위로만 읽는다) */
 import { deliveryList, type NoticeRow } from "@/engine";
 import { requireViewer, repoFor } from "@/server/viewer";
+import { noticeAuthor } from "@/server/avatar";
 import type { Role } from "./role";
 
 export const photoUrl = (key: string) => `/api/photos/${encodeURIComponent(key)}`;
@@ -64,5 +65,6 @@ export async function noticeDetail(id: number, _role: Role) {
     total: list.length,
     myReadAt: myD?.readAt ?? null,
     canEdit: v.writable.includes(n.classId),
+    authorRef: await noticeAuthor(v.db, n.id),
   };
 }

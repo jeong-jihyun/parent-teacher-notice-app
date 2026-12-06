@@ -713,3 +713,6 @@
 .rich a { color: var(--teal-strong); text-decoration: underline; word-break: break-all; }
 .rich mark { border-radius: 4px; padding: 0 2px; color: inherit; }
 .rich img { display: block; max-width: 100%; height: auto; border-radius: 16px; margin: 10px 0; }
+.photoActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.photoActions .ctxBtn { min-height: 40px; }
+.linkBtn { border: 0; background: none; color: var(--muted); font: 600 13px var(--font); text-decoration: underline; cursor: pointer; }

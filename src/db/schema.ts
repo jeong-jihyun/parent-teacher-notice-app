@@ -18,6 +18,8 @@ export const users = pgTable("users", {
   emailVerified: timestamp({ mode: "date" }),
   image: text(),
   isOperator: boolean("is_operator").notNull().default(false),
+  /** 프로필 사진(비공개 저장소 열쇠, 위치정보 제거·정사각 400px) */
+  photoKey: text("photo_key"),
   createdAt: now(),
 });
 
@@ -89,6 +91,10 @@ export const orgTeachers = pgTable(
     orgId: integer("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     displayName: text("display_name").notNull(),
+    /** 재직 상태: 퇴사하면 읽기·쓰기 모두 막히고, 쓴 알림장은 남는다 */
+    status: text().$type<"active" | "left">().notNull().default("active"),
+    joinedOn: text("joined_on"), // 입사일 YYYY-MM-DD
+    leftOn: text("left_on"), // 퇴사일 YYYY-MM-DD
     createdAt: now(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.userId] })],
@@ -130,6 +136,7 @@ export const invites = pgTable(
     email: text(),
     /** 직접 등록한 선생님의 표시 이름 */
     displayName: text("display_name"),
+    joinedOn: text("joined_on"),
     createdAt: now(),
   },
   (t) => [index("invites_org").on(t.orgId), index("invites_email").on(t.email)],

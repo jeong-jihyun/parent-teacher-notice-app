@@ -8,7 +8,7 @@ import { fullDate, longDate, stamp } from "@/lib/format";
 import { getRole } from "@/lib/role";
 import { noticeDetail } from "@/lib/views";
 import { Icon, TopBar, ui } from "@/ui";
-import { TeacherFace } from "./Illust";
+import { StaffAvatar } from "./Avatar";
 import { ShareButton } from "./ShareButton";
 
 export async function NoticeDetail({ id, back, title }: { id: number; back: string; title: string }) {
@@ -55,7 +55,7 @@ export async function NoticeDetail({ id, back, title }: { id: number; back: stri
         )}
         {n.author && (
           <div className={s.author}>
-            <TeacherFace size={44} />
+            <StaffAvatar userId={v.authorRef.userId} photoKey={v.authorRef.photoKey} size={44} />
             <div>
               <p style={{ fontWeight: 700 }}>{n.author}</p>
               <p className={s.muted}>{fullDate(n.created)}</p>

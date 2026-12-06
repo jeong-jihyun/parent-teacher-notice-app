@@ -27,6 +27,8 @@ export type Viewer = {
   writable: number[];
   child: { id: number; name: string; guardianTitle: string; photoOk: boolean; classId: number } | null;
   teacherName: string | null;
+  /** 내 프로필 사진 열쇠 */
+  photoKey: string | null;
   db: Db;
 };
 
@@ -59,6 +61,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const m = await getMembership(db, user.id);
   const contexts = contextsOf(m);
   if (!contexts.length) return null;
+  const [me] = await db.select({ photoKey: t.users.photoKey }).from(t.users).where(eq(t.users.id, user.id));
+  const photoKey = me?.photoKey ?? null;
   const want = (await cookies()).get(CTX_COOKIE)?.value;
   const ctx = contexts.find((c) => `${c.kind}:${c.id}` === want) ?? contexts[0];
 
@@ -71,7 +75,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
       orgId: o.id, orgName: o.name,
       classes: [{ id: cl.id, name: cl.name }], writable: [],
       child: { id: c.id, name: c.name, guardianTitle: c.guardianTitle, photoOk: c.photoOk, classId: c.classId },
-      teacherName: null, db,
+      teacherName: null, photoKey, db,
     };
   }
   const orgId = ctx.id;
@@ -86,7 +90,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   return {
     userId: user.id, userName: user.name, isOperator: m.isOperator, ctx, contexts,
     orgId, orgName: o.name, classes, writable, child: null,
-    teacherName: tn?.n ?? (ctx.kind === "admin" ? "관리자" : user.name), db,
+    teacherName: tn?.n ?? (ctx.kind === "admin" ? "관리자" : user.name), photoKey, db,
   };
 });
 

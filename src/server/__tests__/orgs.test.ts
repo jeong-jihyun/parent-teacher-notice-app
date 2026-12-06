@@ -127,3 +127,39 @@ describe("최고관리자·직접 등록", () => {
     expect(await o.registerTeacherByEmail(db, "owner", orgId, "stranger@example.test", "이선생")).toBe("joined");
   });
 });
+
+describe("선생님 입사·퇴사", () => {
+  async function hire() {
+    await o.redeemInvite(db, "teacher", await o.createInvite(db, "owner", orgId, "teacher"), "박선생");
+    await o.setTeacherClass(db, "owner", orgId, "teacher", classA, true);
+  }
+  it("퇴사하면 반·접근 권한이 사라지고, 재입사하면 다시 들어온다", async () => {
+    await hire();
+    await o.addCoAdmin(db, "owner", orgId, "teacher", "원감");
+    await o.resignTeacher(db, "owner", orgId, "teacher", "2026-12-31");
+    expect(await o.canWriteClass(db, "teacher", classA)).toBe(false);
+    expect(await o.isStaff(db, "teacher", orgId)).toBe(false);
+    const m = await o.getMembership(db, "teacher");
+    expect(m.teacher).toHaveLength(0);
+    expect(m.admin).toHaveLength(0);
+    await expect(o.setTeacherClass(db, "owner", orgId, "teacher", classA, true)).rejects.toThrow("퇴사한");
+    await o.rehireTeacher(db, "owner", orgId, "teacher", "2027-03-02");
+    expect((await o.getMembership(db, "teacher")).teacher).toHaveLength(1);
+    const ov = await o.adminOverview(db, "owner", orgId);
+    expect(ov.teachers[0]).toMatchObject({ status: "active", joinedOn: "2027-03-02", leftOn: null });
+  });
+  it("대표 관리자는 대표를 넘기기 전에는 퇴사 처리할 수 없고, 날짜는 형식을 지킨다", async () => {
+    await hire();
+    await o.addCoAdmin(db, "owner", orgId, "teacher", "원감");
+    await o.transferOwner(db, "owner", orgId, "teacher");
+    await expect(o.resignTeacher(db, "owner", orgId, "teacher")).rejects.toThrow("대표");
+    await expect(o.registerTeacherByEmail(db, "teacher", orgId, "n@example.test", "새선생", "2026/03/02")).rejects.toThrow("YYYY-MM-DD");
+  });
+  it("이메일로 미리 등록할 때 입사일을 넣으면 첫 로그인 때 그대로 들어간다", async () => {
+    await o.registerTeacherByEmail(db, "owner", orgId, "t3@example.test", "최선생", "2026-03-02");
+    await addUser(db, "t3");
+    await o.claimEmailInvites(db, "t3", "t3@example.test");
+    const ov = await o.adminOverview(db, "owner", orgId);
+    expect(ov.teachers.find((x) => x.userId === "t3")?.joinedOn).toBe("2026-03-02");
+  });
+});

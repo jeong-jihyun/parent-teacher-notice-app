@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   addChild, addChildrenBulk, addCoAdmin, adminOverview, createClass, createInvite, KIND_LABEL,
-  registerGuardianByEmail, registerTeacherByEmail,
+  registerGuardianByEmail, registerTeacherByEmail, rehireTeacher, resignTeacher, todayKst,
   setConsent, setFeatures, setTeacherClass, transferOwner,
 } from "@/server/orgs";
 import { requireViewer } from "@/server/viewer";
 import { flash, run } from "@/server/form";
+import { StaffAvatar } from "@/features/Avatar";
 import p from "@/ui/panel.module.css";
 
 export const metadata = { title: "기관 관리 · 다정한 알림장" };
@@ -34,7 +35,7 @@ async function act(formData: FormData) {
       case "teacherInvite": msg = `선생님 초대 코드: ${await createInvite(db, v.userId, org, "teacher")}`; break;
       case "guardianInvite": msg = `보호자 초대 코드: ${await createInvite(db, v.userId, org, "guardian", num("childId"))}`; break;
       case "teacherEmail": {
-        const r = await registerTeacherByEmail(db, v.userId, org, str("email"), str("name"));
+        const r = await registerTeacherByEmail(db, v.userId, org, str("email"), str("name"), str("joinedOn"));
         msg = r === "joined" ? "선생님을 등록했어요. 이제 담당 반을 체크해 주세요." : "선생님을 등록했어요. 그 이메일로 로그인하면 자동으로 들어옵니다.";
         break;
       }
@@ -43,6 +44,8 @@ async function act(formData: FormData) {
         msg = r === "joined" ? "보호자를 연결했어요." : "보호자를 등록했어요. 그 이메일로 로그인하면 자동으로 연결됩니다.";
         break;
       }
+      case "resign": await resignTeacher(db, v.userId, org, str("teacher"), str("leftOn")); msg = "퇴사 처리했어요. 담당 반과 앱 접근이 해제됐고, 쓴 알림장은 남아 있어요."; break;
+      case "rehire": await rehireTeacher(db, v.userId, org, str("teacher"), str("joinedOn")); msg = "재입사 처리했어요. 담당 반을 다시 체크해 주세요."; break;
       case "assign": await setTeacherClass(db, v.userId, org, str("teacher"), num("classId"), str("on") === "1"); msg = "반 배정을 바꿨어요"; break;
       case "child": await addChild(db, v.userId, org, num("classId"), str("name"), str("title") || "보호자", str("ok") === "1"); msg = "아이를 명단에 넣었어요"; break;
       case "bulk": msg = `${await addChildrenBulk(db, v.userId, org, num("classId"), str("text"))}명을 명단에 넣었어요`; break;
@@ -77,6 +80,9 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
   const teacherCodes = o.openInvites.filter((i) => i.kind === "teacher" && !i.email);
   const pendingTeachers = o.openInvites.filter((i) => i.kind === "teacher" && i.email);
   const f = o.org.features;
+  const today = todayKst();
+  const active = o.teachers.filter((x) => x.status === "active");
+  const left = o.teachers.filter((x) => x.status === "left");
   return (
     <>
       <p className={p.row} style={{ justifyContent: "space-between" }}>
@@ -106,17 +112,18 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
         </section>
 
         <section className={p.card}>
-          <h2 className={p.h2}>② 선생님</h2>
+          <h2 className={p.h2}>② 선생님(입사·퇴사·담당 반)</h2>
           <p className={p.muted}>선생님의 이름과 로그인에 쓸 이메일(카카오·네이버·구글 계정 이메일)을 등록하세요. 그 이메일로 로그인하면 자동으로 이 기관 선생님이 됩니다. 담당 반을 체크하면 그 반에 알림장을 쓸 수 있어요.</p>
           <Op op="teacherEmail">
             <input className={p.input} name="name" placeholder="선생님 이름" maxLength={20} required />
             <input className={p.input} name="email" type="email" placeholder="로그인 이메일" required />
-            <button className={p.btn}>선생님 등록</button>
+            <label className={p.toggle} style={{ flex: "1 1 160px" }}>입사일 <input className={p.input} name="joinedOn" type="date" defaultValue={today} required /></label>
+            <button className={p.btn}>선생님 등록(입사)</button>
           </Op>
           {pendingTeachers.length > 0 && (
             <ul className={p.list}>
               {pendingTeachers.map((i) => (
-                <li key={i.code}><span className={p.grow}>{i.displayName} 선생님 <span className={p.muted}>{i.email}</span></span><span className={`${p.tag} ${p.tagWarn}`}>첫 로그인 대기</span></li>
+                <li key={i.code}><span className={p.grow}>{i.displayName} 선생님 <span className={p.muted}>{i.email} · 입사 {i.joinedOn ?? "—"}</span></span><span className={`${p.tag} ${p.tagWarn}`}>첫 로그인 대기</span></li>
               ))}
             </ul>
           )}
@@ -131,9 +138,10 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
             )}
           </details>
           <ul className={p.list}>
-            {o.teachers.map((tch) => (
+            {active.map((tch) => (
               <li key={tch.userId}>
-                <span className={p.grow}>{tch.name} 선생님</span>
+                <StaffAvatar userId={tch.userId} photoKey={tch.photoKey} size={36} />
+                <span className={p.grow}>{tch.name} 선생님 <span className={p.muted}>입사 {tch.joinedOn ?? "—"}</span></span>
                 {o.classes.map((c) => {
                   const on = tch.classIds.includes(c.id);
                   return (
@@ -145,10 +153,36 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
                     </Op>
                   );
                 })}
+                <details style={{ flexBasis: "100%" }}>
+                  <summary style={{ fontSize: 13, color: "var(--muted)" }}>퇴사 처리</summary>
+                  <Op op="resign">
+                    <input type="hidden" name="teacher" value={tch.userId} />
+                    <label className={p.toggle}>퇴사일 <input className={p.input} name="leftOn" type="date" defaultValue={today} min={tch.joinedOn ?? undefined} required /></label>
+                    <button className={`${p.btn} ${p.small} ${p.danger}`}>퇴사 처리</button>
+                  </Op>
+                  <p className={p.muted}>담당 반·관리자 권한이 해제되고 앱에 들어올 수 없게 돼요. 지금까지 쓴 알림장은 남아요.</p>
+                </details>
               </li>
             ))}
-            {!o.teachers.length && <li className={p.muted}>아직 들어온 선생님이 없어요.</li>}
+            {!active.length && <li className={p.muted}>재직 중인 선생님이 없어요.</li>}
           </ul>
+          {left.length > 0 && (
+            <details>
+              <summary>퇴사한 선생님 {left.length}명</summary>
+              <ul className={p.list}>
+                {left.map((tch) => (
+                  <li key={tch.userId}>
+                    <span className={p.grow}>{tch.name} <span className={p.muted}>{tch.joinedOn ?? "—"} ~ {tch.leftOn}</span></span>
+                    <Op op="rehire">
+                      <input type="hidden" name="teacher" value={tch.userId} />
+                      <input className={p.input} style={{ height: 34, flexBasis: 150 }} name="joinedOn" type="date" defaultValue={today} aria-label="재입사일" required />
+                      <button className={`${p.btn} ${p.small} ${p.ghost}`}>재입사</button>
+                    </Op>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
 
         <section className={p.card} style={{ gridColumn: "1 / -1" }}>
@@ -241,9 +275,9 @@ async function Body({ searchParams }: { searchParams: PageProps<"/admin">["searc
               </li>
             ))}
           </ul>
-          {o.me.isOwner && o.teachers.length > 0 && (
+          {o.me.isOwner && active.length > 0 && (
             <Op op="coadmin">
-              <select className={p.select} name="teacher">{o.teachers.map((tch) => <option key={tch.userId} value={tch.userId}>{tch.name}</option>)}</select>
+              <select className={p.select} name="teacher">{active.map((tch) => <option key={tch.userId} value={tch.userId}>{tch.name}</option>)}</select>
               <input className={p.input} name="title" placeholder="직함 (원감·행정)" maxLength={10} />
               <button className={`${p.btn} ${p.ghost}`}>관리자로 추가</button>
             </Op>

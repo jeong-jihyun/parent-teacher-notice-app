@@ -8,6 +8,8 @@ import { signOut } from "@/auth";
 import { CTX_COOKIE, requireViewer, repoFor, photoStore } from "@/server/viewer";
 import { RuleError, setConsent } from "@/server/orgs";
 import { htmlToText, sanitizeNoticeHtml } from "@/lib/rich-text";
+import { clearProfilePhoto, setProfilePhoto } from "@/server/avatar";
+import { BlobPhotoStore } from "@/server/blob-store";
 
 /** 역할 전환(관리자·선생님·보호자) — 내가 가진 역할 중에서만 고를 수 있다. */
 export async function switchContext(formData: FormData) {
@@ -83,4 +85,28 @@ export async function publishNotice(_prev: PublishState, formData: FormData): Pr
   }
   revalidatePath("/", "layout");
   redirect(`/notices/${noticeId}`);
+}
+
+export type PhotoState = { error?: string; ok?: boolean } | null;
+
+/** 내 프로필 사진 바꾸기(교직원). 위치정보는 서버에서 지운다. */
+export async function uploadMyPhoto(_prev: PhotoState, formData: FormData): Promise<PhotoState> {
+  const v = await requireViewer();
+  if (v.ctx.kind === "guardian") return { error: "프로필 사진은 선생님·관리자만 올릴 수 있어요." };
+  const f = formData.get("photo");
+  if (!(f instanceof File) || !f.size) return { error: "사진을 골라 주세요." };
+  try {
+    await setProfilePhoto(v.db, new BlobPhotoStore("profiles"), v.userId, new Uint8Array(await f.arrayBuffer()));
+  } catch (e) {
+    if (e instanceof RuleError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function removeMyPhoto() {
+  const v = await requireViewer();
+  await clearProfilePhoto(v.db, new BlobPhotoStore("profiles"), v.userId);
+  revalidatePath("/", "layout");
 }

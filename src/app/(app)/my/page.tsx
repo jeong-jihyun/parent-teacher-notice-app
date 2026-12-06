@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { changeMyConsent, logout, switchContext } from "@/app/actions";
-import { KidFace, TeacherFace } from "@/features/Illust";
+import { KidFace } from "@/features/Illust";
+import { StaffAvatar } from "@/features/Avatar";
+import { ProfilePhoto } from "@/features/ProfilePhoto";
 import { requireViewer } from "@/server/viewer";
 import { Icon, Pill } from "@/ui";
 import s from "../screens.module.css";
@@ -16,12 +18,13 @@ async function My() {
       <div className={s.myCol}>
         <section className={s.profileCard}>
           <div className={s.profile}>
-            {guardian ? <KidFace size={64} /> : <TeacherFace size={64} />}
+            {guardian ? <KidFace size={64} /> : <StaffAvatar userId={v.userId} photoKey={v.photoKey} size={64} />}
             <div>
               <p style={{ fontSize: 20, fontWeight: 800, color: "var(--navy)" }}>{title}</p>
               <p className={s.muted}>{sub}</p>
             </div>
           </div>
+          {!guardian && <ProfilePhoto has={!!v.photoKey} />}
         </section>
 
         {v.contexts.length > 1 && (
