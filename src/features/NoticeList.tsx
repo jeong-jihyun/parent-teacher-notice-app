@@ -6,12 +6,12 @@ import type { ListItem } from "@/lib/views";
 import { Empty, NoticeCard } from "@/ui";
 
 /** 알림장·공지 목록. 넓은 화면에서는 왼쪽 칸에 고정되고, 지금 보고 있는 항목을 표시한다. */
-export function NoticeList({ items, base, role }: { items: ListItem[]; base: string; role: "parent" | "teacher" }) {
+export function NoticeList({ items, base, role, aside }: { items: ListItem[]; base: string; role: "parent" | "teacher"; aside?: boolean }) {
   const path = usePathname();
   if (!items.length) return <Empty title="아직 알림장이 없어요">새로운 소식이 오면 알려드릴게요!</Empty>;
   return (
     <>
-      {items.map((n) => {
+      {items.map((n, i) => {
         const href = `${base}/${n.id}`;
         return (
           <NoticeCard
@@ -25,7 +25,7 @@ export function NoticeList({ items, base, role }: { items: ListItem[]; base: str
             important={n.important}
             unread={role === "parent" && n.unread}
             meta={role === "teacher" ? `${n.total}명 중 ${n.read}명 확인` : undefined}
-            active={path === href || path.startsWith(`${href}/`)}
+            active={path === href || path.startsWith(`${href}/`) || (!!aside && i === 0 && path === base)}
           />
         );
       })}

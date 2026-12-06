@@ -2,10 +2,12 @@ import { Suspense, type ReactNode } from "react";
 import s from "@/app/(app)/screens.module.css";
 import { getRole } from "@/lib/role";
 import { listNotices } from "@/lib/views";
+import { Empty } from "@/ui";
+import { NoticeDetail } from "./NoticeDetail";
 import { NoticeList } from "./NoticeList";
 import { WriteFab } from "./WriteFab";
 
-async function Pane({ kind, base, title }: { kind: "notice" | "announcement"; base: string; title: string }) {
+async function Pane({ kind, base, title, aside }: { kind: "notice" | "announcement"; base: string; title: string; aside?: boolean }) {
   const role = await getRole();
   const items = await listNotices(role, kind);
   return (
@@ -14,7 +16,7 @@ async function Pane({ kind, base, title }: { kind: "notice" | "announcement"; ba
         <h1 className={s.listTitle}>{title}</h1>
       </div>
       <div className={s.listBody}>
-        <NoticeList items={items} base={base} role={role} />
+        <NoticeList items={items} base={base} role={role} aside={aside} />
       </div>
     </>
   );
@@ -31,7 +33,7 @@ export function ListLayout({ kind, base, title, children }: { kind: "notice" | "
     <div className={s.split}>
       <aside className={s.listPane} aria-label={`${title} 목록`}>
         <Suspense>
-          <Pane kind={kind} base={base} title={title} />
+          <Pane kind={kind} base={base} title={title} aside />
         </Suspense>
       </aside>
       <div className={s.detailPane}>{children}</div>
@@ -44,7 +46,15 @@ export function ListLayout({ kind, base, title, children }: { kind: "notice" | "
   );
 }
 
-/** 목록 페이지 본문: 휴대폰은 목록, 넓은 화면은 안내 문구 */
+/** 넓은 화면에서 오른쪽 칸에 가장 최근 글을 바로 펼쳐 둔다(메일 앱 방식) */
+async function Latest({ kind, base, title }: { kind: "notice" | "announcement"; base: string; title: string }) {
+  const role = await getRole();
+  const [first] = await listNotices(role, kind);
+  if (!first) return <Empty title={`아직 ${title}이 없어요`}>새로운 소식이 오면 알려드릴게요!</Empty>;
+  return <NoticeDetail id={first.id} back={base} title={`${title} 상세`} />;
+}
+
+/** 목록 페이지 본문: 휴대폰은 목록, 넓은 화면은 최근 글 */
 export function ListPage({ kind, base, title }: { kind: "notice" | "announcement"; base: string; title: string }) {
   return (
     <>
@@ -53,10 +63,10 @@ export function ListPage({ kind, base, title }: { kind: "notice" | "announcement
           <Pane kind={kind} base={base} title={title} />
         </Suspense>
       </div>
-      <div className={s.placeholder}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/illust/empty.png" alt="" width={280} height={143} style={{ borderRadius: 20, margin: "0 auto" }} />
-        <p style={{ fontWeight: 700, color: "var(--navy)" }}>왼쪽에서 {title}을 골라 주세요</p>
+      <div className={s.wideOnly}>
+        <Suspense>
+          <Latest kind={kind} base={base} title={title} />
+        </Suspense>
       </div>
     </>
   );

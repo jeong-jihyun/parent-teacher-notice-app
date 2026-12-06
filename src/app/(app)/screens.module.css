@@ -43,6 +43,95 @@
   gap: 14px;
 }
 
+.hero,
+.heroActions,
+.homeCols,
+.homeMain,
+.homeSide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.homeSectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.desktopOnly {
+  display: none !important;
+}
+
+/* ===== PC 홈 ===== */
+@media (min-width: 1024px) {
+  .desktopOnly {
+    display: grid !important;
+  }
+
+  .homeSectionHead.desktopOnly {
+    display: flex !important;
+  }
+
+  .home {
+    padding: 28px 40px 40px;
+  }
+
+  .homeInner {
+    max-width: 1180px;
+    margin: 0 auto;
+    gap: 24px;
+  }
+
+  /* 왼쪽 메뉴에 로고가 있으므로 홈 머리에는 알림 종만 */
+  .homeHead > :first-child {
+    display: none !important;
+  }
+
+  .homeHead {
+    justify-content: flex-end !important;
+    min-height: 44px !important;
+    margin-bottom: -8px;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 32px;
+    padding: 28px 32px;
+    border-radius: 28px;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: var(--shadow);
+  }
+
+  .greet {
+    font-size: 32px;
+  }
+
+  .greetRow {
+    justify-content: flex-start;
+    gap: 24px;
+  }
+
+  .homeCols {
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .homeSide {
+    gap: 20px;
+  }
+}
+
 .homeHead {
   display: flex;
   align-items: center;
@@ -328,6 +417,12 @@
   display: block;
 }
 
+@media (min-width: 1024px) {
+  .photoMain {
+    max-height: 420px;
+  }
+}
+
 .photoRow {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -541,5 +636,57 @@
 }
 
 .wrap {
-  max-width: 720px;
+  max-width: 760px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.wideOnly {
+  display: none;
+}
+
+@media (min-width: 520px) {
+  .wideOnly {
+    display: block;
+  }
+}
+
+/* ===== 마이 ===== */
+.myPage {
+  padding: max(16px, env(safe-area-inset-top)) 20px 24px;
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+}
+
+.myGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.myCol {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.profileCard {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, var(--sky), var(--mint));
+}
+
+@media (min-width: 1024px) {
+  .myPage {
+    padding: 28px 40px 40px;
+  }
+
+  .myGrid {
+    max-width: 1000px;
+    margin: 0 auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+  }
 }

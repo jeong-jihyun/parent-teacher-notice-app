@@ -50,6 +50,12 @@
   font-weight: 700;
 }
 
+.navItem:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+  border-radius: 16px;
+}
+
 /* 폴드 펼친 화면·태블릿·PC: 왼쪽 세로 메뉴 */
 @media (min-width: 520px) {
   .shell {
