@@ -54,7 +54,7 @@ async function grant(formData: FormData) {
     if (formData.get("revoke") === "1") {
       await revokeMedia(getDb(), u.id, orgId);
       revalidatePath("/", "layout");
-      return "동영상 저장소 지급을 거뒀어요. 이미 올린 영상은 그대로 볼 수 있어요.";
+      return "동영상 저장소를 회수했어요. 이미 올린 영상은 그대로 볼 수 있어요.";
     }
     await grantMedia(getDb(), u.id, orgId, Number(formData.get("gb")));
     revalidatePath("/", "layout");
@@ -133,7 +133,7 @@ export async function OperatorPanel({ backTo }: { backTo: string }) {
                 <input type="hidden" name="back" value={backTo} />
                 <input className={p.input} style={{ width: 80 }} name="gb" type="number" min="0.5" step="0.5" defaultValue={r.monthlyBytes / GB} aria-label="GB" />
                 <button className={`${p.btn} ${p.small}`}>바꾸기</button>
-                <button className={`${p.btn} ${p.small} ${p.danger}`} name="revoke" value="1">거두기</button>
+                <button className={`${p.btn} ${p.small} ${p.danger}`} name="revoke" value="1">회수</button>
               </form>
             </li>
           ))}
